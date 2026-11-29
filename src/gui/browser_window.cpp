@@ -399,6 +399,7 @@ void RefreshTabButtons(HWND window) {
 void ShowEntryMenu(HWND window, bool bookmarks) {
   if (!g_store) return;
   g_menu_entries = bookmarks ? g_store->GetBookmarks() : g_store->GetHistory(30);
+  if (!bookmarks) std::reverse(g_menu_entries.begin(), g_menu_entries.end());
   const int command_base = bookmarks ? kBookmarkMenuBase : kHistoryMenuBase;
   HMENU menu = CreatePopupMenu();
   if (!menu) return;
