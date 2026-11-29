@@ -32,6 +32,8 @@ class BrowserCtrlHandler final : public CefClient,
   CefRefPtr<CefBrowser> GetActiveBrowser() const;
   std::vector<BrowserTabInfo> GetTabs() const;
   bool IsClosing() const;
+  bool HasOpenTabs() const;
+  bool ConsumeCefCloseNotification();
 
   CefRefPtr<CefLifeSpanHandler> GetLifeSpanHandler() override;
   CefRefPtr<CefDisplayHandler> GetDisplayHandler() override;
@@ -69,6 +71,7 @@ class BrowserCtrlHandler final : public CefClient,
   int active_identifier_ = -1;
   bool closing_all_ = false;
   bool activate_next_created_tab_ = false;
+  bool suppress_next_main_close_ = false;
 
   IMPLEMENT_REFCOUNTING(BrowserCtrlHandler);
 };
