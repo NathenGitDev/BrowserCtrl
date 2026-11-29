@@ -94,6 +94,17 @@ def check_browser_lifecycle_guards(root=ROOT):
     return errors
 
 
+
+def check_download_privacy_guards(root=ROOT):
+    source = (root / "src/client_handler.cpp").read_text(encoding="utf-8")
+    errors = []
+    if "record->info.is_private = record->info.is_private ||" not in source:
+        errors.append("download privacy classification must remain sticky across callbacks")
+    if "GetRequestContext()" not in source or "GetCachePath().empty()" not in source:
+        errors.append("download privacy must be verified from the originating browser context")
+    return errors
+
+
 def check_feature_modules(root=ROOT):
     privacy = (root / "src/privacy/privacy_context.cpp").read_text(encoding="utf-8")
     extensions = (root / "src/extensions/extension_manager.cpp").read_text(encoding="utf-8")
@@ -126,6 +137,7 @@ def main():
         ("Python syntax", check_python_syntax),
         ("merge-conflict markers", check_conflict_markers),
         ("browser lifecycle and download guards", check_browser_lifecycle_guards),
+        ("private download classification", check_download_privacy_guards),
         ("privacy, extensions, and engine modules", check_feature_modules),
     )
     failures = []
