@@ -1156,6 +1156,14 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
             }
           }
         }
+        EnableWindow(g_back_button, browser && browser->CanGoBack());
+        EnableWindow(g_forward_button, browser && browser->CanGoForward());
+        SetWindowTextW(g_reload_button,
+            browser && browser->IsLoading() ? L"Stop" : L"Reload");
+      } else {
+        EnableWindow(g_back_button, FALSE);
+        EnableWindow(g_forward_button, FALSE);
+        SetWindowTextW(g_reload_button, L"Reload");
       }
       RefreshTabButtons(window);
       return 0;
