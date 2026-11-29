@@ -104,7 +104,7 @@ def main():
         else:
             print(f"PASS  {label}")
     if failures:
-        print("\\n".join(failures))
+        print("\n".join(failures))
         return 1
     print(f"All {len(checks)} repository checks passed.")
     return 0
