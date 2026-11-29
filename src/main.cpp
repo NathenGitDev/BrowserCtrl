@@ -24,7 +24,6 @@ int APIENTRY wWinMain(HINSTANCE instance, HINSTANCE, wchar_t*, int show_command)
   CefSettings settings;
   // Development scaffold only: enable the Chromium sandbox before release.
   settings.no_sandbox = true;
-  settings.chrome_runtime = true;
   settings.multi_threaded_message_loop = false;
   settings.persist_session_cookies = true;
   CefString(&settings.cache_path).FromWString(store.GetCachePath());
