@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "include/cef_client.h"
+#include "include/cef_request_context.h"
 #include "include/cef_display_handler.h"
 #include "include/cef_life_span_handler.h"
 #include "include/cef_load_handler.h"
@@ -32,6 +33,13 @@ struct BrowserTabInfo {
   std::wstring title;
   std::wstring url;
   bool is_loading = false;
+  bool is_private = false;
+};
+
+struct BrowserPopupRequest {
+  std::wstring url;
+  CefRefPtr<CefRequestContext> request_context;
+  bool is_private = false;
 };
 
 class BrowserCtrlHandler final : public CefClient,
@@ -44,7 +52,10 @@ class BrowserCtrlHandler final : public CefClient,
   BrowserCtrlHandler() = default;
 
   void SetMainWindow(HWND window);
-  bool CreateTab(const std::wstring& url);
+  bool CreateTab(const std::wstring& url, bool private_mode = false);
+  bool CreateTab(const std::wstring& url,
+                 CefRefPtr<CefRequestContext> request_context,
+                 bool private_mode);
   void ActivateTab(int identifier);
   void CloseTab(int identifier);
   void CloseAllTabs();
@@ -53,6 +64,7 @@ class BrowserCtrlHandler final : public CefClient,
   std::vector<BrowserTabInfo> GetTabs() const;
   bool IsClosing() const;
   bool HasOpenTabs() const;
+  bool IsPrivateTab(int identifier) const;
   std::vector<BrowserDownloadInfo> GetDownloads() const;
   void PauseDownload(int identifier);
   void ResumeDownload(int identifier);
@@ -116,6 +128,8 @@ class BrowserCtrlHandler final : public CefClient,
     std::wstring title;
     std::wstring url;
     bool is_loading = false;
+    bool is_private = false;
+    CefRefPtr<CefRequestContext> request_context;
   };
 
   Tab* FindTab(int identifier);
