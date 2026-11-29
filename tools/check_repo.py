@@ -14,6 +14,9 @@ REQUIRED_FILES = (
     "src/client_handler.cpp",
     "src/gui/browser_window.cpp",
     "src/profile/browser_store.cpp",
+    "src/privacy/privacy_context.cpp",
+    "src/extensions/extension_manager.cpp",
+    "src/engine/browser_layout.cpp",
     "tools/check_source_hygiene.py",
 )
 TEXT_SUFFIXES = {".cpp", ".h", ".cmake", ".py", ".yml", ".yaml", ".json", ".md", ".txt"}
@@ -84,6 +87,26 @@ def check_browser_lifecycle_guards(root=ROOT):
         errors.append("late-created browsers must close during shutdown")
     if "kMaximumDownloadRecords" not in source:
         errors.append("download history must have a bounded in-memory record policy")
+    if "IsPrivateTab" not in source:
+        errors.append("browser handler must expose private-tab state")
+    return errors
+
+
+def check_feature_modules(root=ROOT):
+    privacy = (root / "src/privacy/privacy_context.cpp").read_text(encoding="utf-8")
+    extensions = (root / "src/extensions/extension_manager.cpp").read_text(encoding="utf-8")
+    layout = (root / "src/engine/browser_layout.cpp").read_text(encoding="utf-8")
+    handler = (root / "src/client_handler.cpp").read_text(encoding="utf-8")
+    gui = (root / "src/gui/browser_window.cpp").read_text(encoding="utf-8")
+    errors = []
+    if "CreateContext(settings" not in privacy or "cache_path" not in privacy:
+        errors.append("private browsing must create an in-memory CEF request context")
+    if "LoadExtension" not in extensions or "manifest.json" not in extensions:
+        errors.append("extension manager must discover and load unpacked extensions")
+    if "GetBrowserContentBounds" not in layout or "GetBrowserContentBounds" not in handler:
+        errors.append("browser creation and resizing must share engine layout bounds")
+    if "is_private" not in gui or "IsPrivateTab" not in gui:
+        errors.append("private browsing data must be excluded from persisted browser data")
     return errors
 
 
@@ -94,6 +117,7 @@ def main():
         ("Python syntax", check_python_syntax),
         ("merge-conflict markers", check_conflict_markers),
         ("browser lifecycle and download guards", check_browser_lifecycle_guards),
+        ("privacy, extensions, and engine modules", check_feature_modules),
     )
     failures = []
     for label, check in checks:
