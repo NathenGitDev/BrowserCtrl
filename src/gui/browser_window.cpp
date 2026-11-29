@@ -53,6 +53,9 @@ constexpr int kInstallExtensionId = 6202;
 constexpr int kToggleExtensionId = 6203;
 constexpr int kRemoveExtensionId = 6204;
 constexpr int kOpenExtensionFolderId = 6205;
+constexpr int kExitMenuId = 1020;
+constexpr int kFindMenuId = 1021;
+constexpr int kAboutMenuId = 1022;
 constexpr int kBookmarkMenuBase = 4000;
 constexpr int kHistoryMenuBase = 5000;
 constexpr int kTabButtonBaseId = 2000;
@@ -380,12 +383,6 @@ LRESULT CALLBACK DownloadsWindowProc(HWND window, UINT message,
       return 0;
     }
     case WM_COMMAND: {
-      if (LOWORD(wparam) == kDownloadsListId && HIWORD(wparam) == NM_DBLCLK) {
-        BrowserDownloadInfo item;
-        if (GetSelectedDownload(item) && item.is_complete && !item.full_path.empty())
-          ShellExecuteW(nullptr, L"open", item.full_path.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
-        return 0;
-      }
       if (!g_handler) return 0;
       BrowserDownloadInfo item;
       if (LOWORD(wparam) == kPauseDownloadId && GetSelectedDownload(item))
@@ -564,6 +561,17 @@ LRESULT CALLBACK ExtensionsWindowProc(HWND window, UINT message,
       }
       return 0;
     }
+    case WM_NOTIFY: {
+      const auto* header = reinterpret_cast<const NMHDR*>(lparam);
+      if (header && header->idFrom == kDownloadsListId &&
+          header->code == NM_DBLCLK) {
+        BrowserDownloadInfo item;
+        if (GetSelectedDownload(item) && item.is_complete && !item.full_path.empty())
+          ShellExecuteW(nullptr, L"open", item.full_path.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+        return 0;
+      }
+      return DefWindowProcW(window, message, wparam, lparam);
+    }
     case WM_COMMAND: {
       const int command = LOWORD(wparam);
       
@@ -684,6 +692,65 @@ void RefreshTabButtons(HWND window) {
     MoveWindow(g_new_tab_button, client.right - 42, 3, 36, 28, TRUE);
     ShowWindow(g_new_tab_button, SW_SHOW);
   }
+}
+
+void PopulateEntryMenu(HMENU menu, bool bookmarks) {
+  if (!menu || !g_store) return;
+  while (GetMenuItemCount(menu) > 0) DeleteMenu(menu, 0, MF_BYPOSITION);
+  g_menu_entries = bookmarks ? g_store->GetBookmarks() : g_store->GetHistory(30);
+  if (!bookmarks) std::reverse(g_menu_entries.begin(), g_menu_entries.end());
+  const int base = bookmarks ? kBookmarkMenuBase : kHistoryMenuBase;
+  if (g_menu_entries.empty()) {
+    AppendMenuW(menu, MF_STRING | MF_GRAYED, 0,
+                bookmarks ? L"No bookmarks yet" : L"No history yet");
+    return;
+  }
+  for (size_t i = 0; i < g_menu_entries.size(); ++i) {
+    std::wstring label = g_menu_entries[i].title.empty()
+        ? g_menu_entries[i].url : g_menu_entries[i].title;
+    if (label.size() > 72) label = label.substr(0, 69) + L"...";
+    AppendMenuW(menu, MF_STRING, base + static_cast<UINT>(i), label.c_str());
+  }
+}
+
+HMENU CreateMainMenu() {
+  HMENU root = CreateMenu();
+  HMENU file = CreatePopupMenu();
+  HMENU edit = CreatePopupMenu();
+  HMENU view = CreatePopupMenu();
+  HMENU history = CreatePopupMenu();
+  HMENU bookmarks = CreatePopupMenu();
+  HMENU tools = CreatePopupMenu();
+  HMENU help = CreatePopupMenu();
+  if (!root || !file || !edit || !view || !history || !bookmarks || !tools || !help)
+    return root;
+  AppendMenuW(file, MF_STRING, kNewTabButtonId, L"New tab\\tCtrl+T");
+  AppendMenuW(file, MF_STRING, kPrivateTabButtonId, L"New private tab\\tCtrl+Shift+N");
+  AppendMenuW(file, MF_SEPARATOR, 0, nullptr);
+  AppendMenuW(file, MF_STRING, kCloseTabButtonId, L"Close tab\\tCtrl+W");
+  AppendMenuW(file, MF_SEPARATOR, 0, nullptr);
+  AppendMenuW(file, MF_STRING, kExitMenuId, L"Exit");
+  AppendMenuW(edit, MF_STRING, kFindMenuId, L"Find in page\\tCtrl+F");
+  AppendMenuW(view, MF_STRING, kBackButtonId, L"Back\\tAlt+Left");
+  AppendMenuW(view, MF_STRING, kForwardButtonId, L"Forward\\tAlt+Right");
+  AppendMenuW(view, MF_STRING, kReloadButtonId, L"Reload\\tF5");
+  AppendMenuW(view, MF_SEPARATOR, 0, nullptr);
+  AppendMenuW(view, MF_STRING, kZoomOutId, L"Zoom out");
+  AppendMenuW(view, MF_STRING, kZoomResetId, L"Actual size");
+  AppendMenuW(view, MF_STRING, kZoomInId, L"Zoom in");
+  g_history_menu = history;
+  g_bookmarks_menu = bookmarks;
+  AppendMenuW(root, MF_POPUP, reinterpret_cast<UINT_PTR>(file), L"File");
+  AppendMenuW(root, MF_POPUP, reinterpret_cast<UINT_PTR>(edit), L"Edit");
+  AppendMenuW(root, MF_POPUP, reinterpret_cast<UINT_PTR>(view), L"View");
+  AppendMenuW(root, MF_POPUP, reinterpret_cast<UINT_PTR>(history), L"History");
+  AppendMenuW(root, MF_POPUP, reinterpret_cast<UINT_PTR>(bookmarks), L"Bookmarks");
+  AppendMenuW(tools, MF_STRING, kDownloadsButtonId, L"Downloads\\tCtrl+J");
+  AppendMenuW(tools, MF_STRING, kExtensionsButtonId, L"Extensions");
+  AppendMenuW(root, MF_POPUP, reinterpret_cast<UINT_PTR>(tools), L"Tools");
+  AppendMenuW(help, MF_STRING, kAboutMenuId, L"About BrowserCtrl");
+  AppendMenuW(root, MF_POPUP, reinterpret_cast<UINT_PTR>(help), L"Help");
+  return root;
 }
 
 void ShowEntryMenu(HWND window, bool bookmarks) {
@@ -904,15 +971,37 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
           !g_find_bar || !g_find_previous || !g_find_next || !g_zoom_out ||
           !g_zoom_reset || !g_zoom_in || !g_status_bar) return -1;
       SetWindowSubclass(g_address_bar, AddressBarSubclassProc, 1, 0);
+      SetMenu(window, CreateMainMenu());
       return 0;
     }
     case WM_SIZE:
       ResizeControls(window);
       return 0;
+    case WM_INITMENUPOPUP: {
+      HMENU menu = reinterpret_cast<HMENU>(wparam);
+      if (menu == g_history_menu) PopulateEntryMenu(menu, false);
+      else if (menu == g_bookmarks_menu) PopulateEntryMenu(menu, true);
+      return 0;
+    }
     case WM_COMMAND: {
       const int command = LOWORD(wparam);
       if (command == kExtensionsButtonId) {
         ShowExtensionsWindow(window);
+        return 0;
+      }
+      if (command == kExitMenuId) {
+        SendMessageW(window, WM_CLOSE, 0, 0);
+        return 0;
+      }
+      if (command == kFindMenuId) {
+        SetFocus(g_find_bar);
+        SendMessageW(g_find_bar, EM_SETSEL, 0, -1);
+        return 0;
+      }
+      if (command == kAboutMenuId) {
+        MessageBoxW(window,
+            L"BrowserCtrl\\nA native C++ browser powered by Chromium Embedded Framework.",
+            L"About BrowserCtrl", MB_OK | MB_ICONINFORMATION);
         return 0;
       }
       if (!g_handler) return 0;
@@ -1156,6 +1245,8 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
       }
       break;
     case WM_DESTROY:
+      g_history_menu = nullptr;
+      g_bookmarks_menu = nullptr;
       PostQuitMessage(0);
       return 0;
   }
