@@ -11,6 +11,7 @@ struct BrowserEntry {
 class BrowserStore {
  public:
   BrowserStore();
+  std::wstring GetCachePath() const;
 
   void AddBookmark(const std::wstring& url, const std::wstring& title);
   std::vector<BrowserEntry> GetBookmarks() const;
