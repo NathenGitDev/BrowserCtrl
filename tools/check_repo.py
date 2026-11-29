@@ -60,7 +60,7 @@ def check_conflict_markers(root=ROOT):
     errors = []
     for path in sorted(root.rglob("*")):
         if (not path.is_file() or path.suffix.lower() not in TEXT_SUFFIXES
-                or any(part in IGNORED_DIRS for part in path.relative_to(ROOT).parts)):
+                or any(part in IGNORED_DIRS for part in path.relative_to(root).parts)):
             continue
         try:
             lines = path.read_text(encoding="utf-8").splitlines()
