@@ -58,7 +58,7 @@ constexpr int kFindMenuId = 1021;
 constexpr int kAboutMenuId = 1022;
 constexpr int kBookmarkMenuBase = 4000;
 constexpr int kHistoryMenuBase = 5000;
- 
+
 constexpr int kTabBarHeight = 34;
 constexpr int kToolbarHeight = 42;
 
@@ -474,7 +474,7 @@ void RefreshExtensionsWindow() {
     SetWindowTextW(g_extension_status,
         L"Changes are saved now. Restart BrowserCtrl to apply them.");
   }
-  
+
 }
 
 bool GetSelectedExtension(BrowserCtrl::Extensions::ExtensionInfo& result) {
@@ -574,7 +574,7 @@ LRESULT CALLBACK ExtensionsWindowProc(HWND window, UINT message,
     }
     case WM_COMMAND: {
       const int command = LOWORD(wparam);
-      
+
       if (!g_extension_manager) return 0;
       if (command == kInstallExtensionId) {
         std::wstring source;
@@ -1015,7 +1015,7 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
         return 0;
       }
       if (!g_handler) return 0;
-      
+
       if (command == kNewTabButtonId) {
         g_handler->CreateTab(L"about:blank");
         return 0;
