@@ -38,6 +38,7 @@ constexpr UINT kNavigationStateMessage = WM_APP + 4;
 constexpr UINT kTabsChangedMessage = WM_APP + 5;
 constexpr UINT kActiveTabChangedMessage = WM_APP + 6;
 constexpr UINT kAllTabsClosedMessage = WM_APP + 7;
+constexpr UINT kBrowserShortcutMessage = WM_APP + 8;
 
 HWND g_back_button = nullptr;
 HWND g_forward_button = nullptr;
@@ -402,6 +403,43 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
       EnableWindow(g_forward_button, (state & 4u) != 0);
       SetWindowTextW(g_reload_button, (state & 1u) ? L"Stop" : L"Reload");
       RefreshTabButtons(window);
+      return 0;
+    }
+    case kBrowserShortcutMessage: {
+      if (!g_handler) return 0;
+      const int action = static_cast<int>(wparam);
+      if (action == 1) {
+        SetFocus(g_address_bar);
+        SendMessageW(g_address_bar, EM_SETSEL, 0, -1);
+      } else if (action == 2) {
+        g_handler->CreateTab(L"about:blank");
+      } else if (action == 3) {
+        auto active = g_handler->GetActiveBrowser();
+        if (active) g_handler->CloseTab(active->GetIdentifier());
+      } else if (action == 4 || action == 9) {
+        auto active = g_handler->GetActiveBrowser();
+        if (active) active->Reload();
+      } else if (action == 7 || action == 8) {
+        auto active = g_handler->GetActiveBrowser();
+        if (active) {
+          if (action == 7 && active->CanGoBack()) active->GoBack();
+          if (action == 8 && active->CanGoForward()) active->GoForward();
+        }
+      } else if (action == 5 || action == 6 || (action >= 10 && action <= 18)) {
+        const auto tabs = g_handler->GetTabs();
+        if (!tabs.empty()) {
+          auto active = g_handler->GetActiveBrowser();
+          size_t index = 0;
+          if (active) {
+            for (size_t i = 0; i < tabs.size(); ++i)
+              if (tabs[i].identifier == active->GetIdentifier()) index = i;
+          }
+          if (action == 5) index = (index + 1) % tabs.size();
+          else if (action == 6) index = (index + tabs.size() - 1) % tabs.size();
+          else index = std::min(static_cast<size_t>(action - 10), tabs.size() - 1);
+          g_handler->ActivateTab(tabs[index].identifier);
+        }
+      }
       return 0;
     }
     case kAllTabsClosedMessage:
