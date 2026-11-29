@@ -4,7 +4,9 @@ BrowserCtrl is an experimental native Windows browser built with **C++ and Chrom
 
 ## Browser features
 
-- Multi-tab browsing with tab switching, creation, and closing
+- Multi-tab browsing with a native tab strip, tab switching, creation, and closing
+- Native File, Edit, View, History, Bookmarks, Tools, and Help menus
+- Report-style download and extension lists with selectable rows and sortable-column layout
 - Popup windows are redirected into managed tabs and retain the source tab's request context
 - Omnibox supports URLs, hostnames, localhost ports, and search queries
 - Back, forward, reload, and stop controls
