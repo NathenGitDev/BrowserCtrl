@@ -103,12 +103,6 @@ bool BrowserCtrlHandler::HasOpenTabs() const {
   return !tabs_.empty();
 }
 
-bool BrowserCtrlHandler::ConsumeCefCloseNotification() {
-  if (!suppress_next_main_close_) return false;
-  suppress_next_main_close_ = false;
-  return true;
-}
-
 std::vector<BrowserDownloadInfo> BrowserCtrlHandler::GetDownloads() const {
   std::vector<BrowserDownloadInfo> result;
   result.reserve(downloads_.size());
@@ -326,7 +320,6 @@ void BrowserCtrlHandler::OnAfterCreated(CefRefPtr<CefBrowser> browser) {
 }
 
 bool BrowserCtrlHandler::DoClose(CefRefPtr<CefBrowser> browser) {
-  suppress_next_main_close_ = true;
   return false;
 }
 
@@ -360,7 +353,8 @@ void BrowserCtrlHandler::OnAddressChange(CefRefPtr<CefBrowser> browser,
 
   if (browser->GetIdentifier() == active_identifier_ && main_window_) {
     auto* value = new std::wstring(tab->url);
-    if (!PostMessageW(main_window_, kAddressChangedMessage, 0,
+    if (!PostMessageW(main_window_, kAddressChangedMessage,
+                      static_cast<WPARAM>(browser->GetIdentifier()),
                       reinterpret_cast<LPARAM>(value))) delete value;
   }
   NotifyTabsChanged();
@@ -375,7 +369,8 @@ void BrowserCtrlHandler::OnTitleChange(CefRefPtr<CefBrowser> browser,
 
   if (browser->GetIdentifier() == active_identifier_ && main_window_) {
     auto* value = new std::wstring(tab->title);
-    if (!PostMessageW(main_window_, kTitleChangedMessage, 0,
+    if (!PostMessageW(main_window_, kTitleChangedMessage,
+                      static_cast<WPARAM>(browser->GetIdentifier()),
                       reinterpret_cast<LPARAM>(value))) delete value;
   }
 }
