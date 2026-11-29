@@ -146,8 +146,11 @@ void BrowserStore::AddDownload(const BrowserDownloadEntry& download) {
       [&download](const BrowserDownloadEntry& item) {
         return item.full_path == download.full_path && item.url == download.url;
       });
-  if (existing != entries.end()) entries.erase(existing);
-  entries.insert(entries.begin(), download);
+  if (existing != entries.end()) {
+    *existing = download;
+  } else {
+    entries.insert(entries.begin(), download);
+  }
   if (entries.size() > 100) entries.resize(100);
 
   WritePrivateProfileStringW(L"Downloads", L"count",
