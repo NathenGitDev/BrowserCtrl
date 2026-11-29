@@ -726,8 +726,8 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
       if (address && g_handler) {
         const int source_id = static_cast<int>(wparam);
         auto active = g_handler->GetActiveBrowser();
-        if (!active || active->GetIdentifier() != source_id) return 0;
-        if (g_address_bar) SetWindowTextW(g_address_bar, address->c_str());
+        if (active && active->GetIdentifier() == source_id && g_address_bar)
+          SetWindowTextW(g_address_bar, address->c_str());
         if (g_store && !g_handler->IsPrivateTab(source_id)) {
           std::wstring title;
           for (const auto& tab : g_handler->GetTabs())
@@ -742,12 +742,20 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
       if (title && g_handler) {
         const int source_id = static_cast<int>(wparam);
         auto active = g_handler->GetActiveBrowser();
-        if (!active || active->GetIdentifier() != source_id) return 0;
-        if (g_store && !g_handler->IsPrivateTab(source_id))
-          g_store->AddHistory(active->GetMainFrame()->GetURL().ToWString(), *title);
-        const std::wstring caption =
-            title->empty() ? L"BrowserCtrl" : *title + L" - BrowserCtrl";
-        SetWindowTextW(window, caption.c_str());
+        std::wstring tab_url;
+        for (const auto& tab : g_handler->GetTabs()) {
+          if (tab.identifier == source_id) {
+            tab_url = tab.url;
+            break;
+          }
+        }
+        if (g_store && !g_handler->IsPrivateTab(source_id) && !tab_url.empty())
+          g_store->AddHistory(tab_url, *title);
+        if (active && active->GetIdentifier() == source_id) {
+          const std::wstring caption =
+              title->empty() ? L"BrowserCtrl" : *title + L" - BrowserCtrl";
+          SetWindowTextW(window, caption.c_str());
+        }
       }
       return 0;
     }
