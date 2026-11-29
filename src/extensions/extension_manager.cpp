@@ -3,10 +3,42 @@
 #include <windows.h>
 #include <shlobj.h>
 
-#include <cwchar>
+#include <filesystem>
 #include <string>
+#include <system_error>
 
 namespace BrowserCtrl::Extensions {
+namespace fs = std::filesystem;
+namespace {
+
+bool HasManifest(const fs::path& directory) {
+  std::error_code error;
+  return fs::is_regular_file(directory / L"manifest.json", error) && !error;
+}
+
+bool ContainsReparsePoint(const fs::path& root) {
+  std::error_code error;
+  fs::recursive_directory_iterator it(
+      root, fs::directory_options::skip_permission_denied, error);
+  const fs::recursive_directory_iterator end;
+  for (; !error && it != end; it.increment(error)) {
+    const auto status = it->symlink_status(error);
+    if (error) return true;
+    if (fs::is_symlink(status) ||
+        (GetFileAttributesW(it->path().c_str()) & FILE_ATTRIBUTE_REPARSE_POINT)) {
+      return true;
+    }
+  }
+  return static_cast<bool>(error);
+}
+
+bool IsSafeExtensionName(const fs::path& name) {
+  if (name.empty() || name == L"." || name == L"..") return false;
+  const std::wstring value = name.native();
+  return value.find_first_of(L"\\/:") == std::wstring::npos;
+}
+
+}  // namespace
 
 bool ExtensionManager::DiscoverInstalled() {
   discovered_extensions_.clear();
@@ -18,40 +50,93 @@ bool ExtensionManager::DiscoverInstalled() {
     return false;
   }
 
-  const std::wstring app_directory =
-      std::wstring(local_app_data) + L"\\BrowserCtrl";
-  extension_directory_ = app_directory + L"\\Extensions";
-  CreateDirectoryW(app_directory.c_str(), nullptr);
-  CreateDirectoryW(extension_directory_.c_str(), nullptr);
+  const fs::path app_directory =
+      fs::path(local_app_data) / L"BrowserCtrl";
+  const fs::path extension_directory = app_directory / L"Extensions";
+  std::error_code error;
+  fs::create_directories(extension_directory, error);
+  if (error) return false;
+  extension_directory_ = extension_directory.wstring();
 
-  WIN32_FIND_DATAW entry{};
-  const std::wstring pattern = extension_directory_ + L"\\*";
-  HANDLE search = FindFirstFileW(pattern.c_str(), &entry);
-  if (search == INVALID_HANDLE_VALUE) return true;
+  for (fs::directory_iterator it(extension_directory, error), end;
+       !error && it != end; it.increment(error)) {
+    if (!it->is_directory(error) || error) continue;
+    const fs::path path = it->path();
+    if (!HasManifest(path)) continue;
 
-  do {
-    if (!(entry.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) ||
-        wcscmp(entry.cFileName, L".") == 0 ||
-        wcscmp(entry.cFileName, L"..") == 0) {
-      continue;
+    const bool enabled =
+        !fs::exists(path / L".browserctrl-disabled", error) && !error;
+    error.clear();
+    ExtensionInfo info;
+    info.name = path.filename().wstring();
+    info.directory = path.wstring();
+    info.enabled = enabled;
+    discovered_extensions_.push_back(std::move(info));
+
+    if (enabled) {
+      if (!load_extension_argument_.empty())
+        load_extension_argument_ += L",";
+      load_extension_argument_ += path.wstring();
     }
+  }
+  return !error;
+}
 
-    const std::wstring extension_path =
-        extension_directory_ + L"\\" + entry.cFileName;
-    const std::wstring manifest_path = extension_path + L"\\manifest.json";
-    const DWORD attributes = GetFileAttributesW(manifest_path.c_str());
-    if (attributes == INVALID_FILE_ATTRIBUTES ||
-        (attributes & FILE_ATTRIBUTE_DIRECTORY)) {
-      continue;
-    }
+bool ExtensionManager::InstallFromDirectory(
+    const std::wstring& source_directory) {
+  const fs::path source(source_directory);
+  std::error_code error;
+  if (!fs::is_directory(source, error) || error || !HasManifest(source) ||
+      ContainsReparsePoint(source) || !IsSafeExtensionName(source.filename())) {
+    return false;
+  }
 
-    if (!load_extension_argument_.empty()) load_extension_argument_ += L",";
-    load_extension_argument_ += extension_path;
-    discovered_extensions_.push_back(extension_path);
-  } while (FindNextFileW(search, &entry));
+  if (extension_directory_.empty() && !DiscoverInstalled()) return false;
+  const fs::path destination =
+      fs::path(extension_directory_) / source.filename();
+  if (fs::exists(destination, error) || error) return false;
 
-  FindClose(search);
-  return true;
+  fs::copy(source, destination, fs::copy_options::recursive, error);
+  if (error) {
+    std::error_code cleanup_error;
+    fs::remove_all(destination, cleanup_error);
+    return false;
+  }
+  return DiscoverInstalled();
+}
+
+bool ExtensionManager::IsManagedExtension(
+    const std::wstring& extension_directory) const {
+  for (const auto& extension : discovered_extensions_) {
+    if (_wcsicmp(extension.directory.c_str(), extension_directory.c_str()) == 0)
+      return true;
+  }
+  return false;
+}
+
+bool ExtensionManager::SetEnabled(
+    const std::wstring& extension_directory, bool enabled) {
+  if (!IsManagedExtension(extension_directory)) return false;
+  const fs::path marker = fs::path(extension_directory) / L".browserctrl-disabled";
+  std::error_code error;
+  if (enabled) {
+    fs::remove(marker, error);
+  } else {
+    HANDLE file = CreateFileW(marker.c_str(), GENERIC_WRITE, 0, nullptr,
+                              CREATE_ALWAYS, FILE_ATTRIBUTE_HIDDEN, nullptr);
+    if (file == INVALID_HANDLE_VALUE) return false;
+    CloseHandle(file);
+  }
+  if (error) return false;
+  return DiscoverInstalled();
+}
+
+bool ExtensionManager::Remove(const std::wstring& extension_directory) {
+  if (!IsManagedExtension(extension_directory)) return false;
+  std::error_code error;
+  fs::remove_all(fs::path(extension_directory), error);
+  if (error) return false;
+  return DiscoverInstalled();
 }
 
 const std::wstring& ExtensionManager::GetExtensionDirectory() const {
@@ -62,8 +147,8 @@ const std::wstring& ExtensionManager::GetLoadExtensionArgument() const {
   return load_extension_argument_;
 }
 
-std::size_t ExtensionManager::GetDiscoveredCount() const {
-  return discovered_extensions_.size();
+const std::vector<ExtensionInfo>& ExtensionManager::GetExtensions() const {
+  return discovered_extensions_;
 }
 
 }  // namespace BrowserCtrl::Extensions
