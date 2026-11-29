@@ -115,6 +115,7 @@ def check_feature_modules(root=ROOT):
     layout = (root / "src/engine/browser_layout.cpp").read_text(encoding="utf-8")
     handler = (root / "src/client_handler.cpp").read_text(encoding="utf-8")
     gui = (root / "src/gui/browser_window.cpp").read_text(encoding="utf-8")
+    main = (root / "src/main.cpp").read_text(encoding="utf-8")
     errors = []
     if "CreateContext(settings" not in privacy or "cache_path" not in privacy:
         errors.append("private browsing must create an in-memory CEF request context")
@@ -128,7 +129,6 @@ def check_feature_modules(root=ROOT):
             or "SetExtensionManager" not in gui or "SetExtensionManager" not in main):
         errors.append("browser UI must expose and receive the extension manager")
     app = (root / "src/client_app.cpp").read_text(encoding="utf-8")
-    main = (root / "src/main.cpp").read_text(encoding="utf-8")
     handler_source = (root / "src/client_handler.cpp").read_text(encoding="utf-8")
     if "AppendSwitchWithValue" not in app or "load-extension" not in app:
         errors.append("CEF startup must pass discovered extensions to Chromium")
