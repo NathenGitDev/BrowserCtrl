@@ -139,6 +139,7 @@ class BrowserCtrlHandler final : public CefClient,
   void NotifyTabsChanged();
   void NotifyActiveTabChanged();
   void NotifyDownloadsChanged();
+  void MaybeNotifyAllTabsClosed();
   DownloadRecord* FindDownload(int identifier);
 
   HWND main_window_ = nullptr;
@@ -146,6 +147,7 @@ class BrowserCtrlHandler final : public CefClient,
   std::vector<DownloadRecord> downloads_;
   int active_identifier_ = -1;
   bool closing_all_ = false;
+  bool close_notification_posted_ = false;
   size_t pending_creations_ = 0;
   size_t pending_private_creations_ = 0;
   CefRefPtr<CefRequestContext> private_context_;
