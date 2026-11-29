@@ -1134,4 +1134,8 @@ void SetBrowserHandler(BrowserCtrlHandler* handler) {
 void SetBrowserStore(BrowserStore* store) {
   g_store = store;
 }
+
+void SetExtensionManager(BrowserCtrl::Extensions::ExtensionManager* manager) {
+  g_extension_manager = manager;
+}
 }  // namespace BrowserCtrl::GUI
