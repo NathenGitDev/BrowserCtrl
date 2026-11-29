@@ -40,6 +40,7 @@ constexpr UINT kActiveTabChangedMessage = WM_APP + 6;
 constexpr UINT kAllTabsClosedMessage = WM_APP + 7;
 constexpr UINT kBrowserShortcutMessage = WM_APP + 8;
 constexpr UINT kDownloadStatusMessage = WM_APP + 9;
+constexpr UINT kOpenPopupInTabMessage = WM_APP + 10;
 constexpr int kStatusBarHeight = 24;
 
 HWND g_back_button = nullptr;
@@ -466,6 +467,11 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
           g_handler->ActivateTab(tabs[index].identifier);
         }
       }
+      return 0;
+    }
+    case kOpenPopupInTabMessage: {
+      std::unique_ptr<std::wstring> url(reinterpret_cast<std::wstring*>(lparam));
+      if (url && g_handler) g_handler->CreateTab(*url);
       return 0;
     }
     case kDownloadStatusMessage: {
