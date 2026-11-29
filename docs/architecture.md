@@ -1,0 +1,50 @@
+# BrowserCtrl architecture
+
+## Overview
+
+BrowserCtrl is a native Windows application. Win32 owns the application windows and controls; CEF owns Chromium browser instances and web rendering. The project deliberately avoids embedding a second UI framework.
+
+## Main components
+
+- `src/main.cpp`: process entry point, CEF initialization, main-window creation, session restore, and shutdown.
+- `src/client_app.*`: CEF application/browser-process integration.
+- `src/client_handler.*`: shared CEF client handlers and per-tab/per-download runtime state.
+- `src/gui/browser_window.*`: Win32 window procedures, toolbar controls, menus, keyboard actions, and download-manager window.
+- `src/profile/browser_store.*`: INI-backed bookmarks, history, session, download history, and cache-directory paths.
+
+## Thread and message ownership
+
+The application currently uses CEF's single-threaded message loop integration (`multi_threaded_message_loop = false`) through `CefRunMessageLoop()`. CEF browser callbacks and the main Win32 window procedure therefore run on the browser-process UI thread.
+
+CEF callbacks should not directly mutate unrelated Win32 controls. They post private `WM_APP` messages to the main window. Heap-owned message payloads must be wrapped in `std::unique_ptr` by the receiver and deleted if `PostMessageW` fails.
+
+Keep browser identifiers attached to asynchronous tab-specific messages. A queued event from a tab that is no longer active must not overwrite the active tab's address bar or title.
+
+## Lifecycle
+
+1. `wWinMain` calls `CefExecuteProcess` before browser-process initialization.
+2. The profile store is created and CEF is initialized.
+3. The native main window and shared `BrowserCtrlHandler` are connected.
+4. Tabs are requested from the saved session (or a default page is opened).
+5. On close, the session is saved and browser instances are closed through CEF.
+6. The main window is destroyed after the final browser's `OnBeforeClose` callback.
+7. `CefShutdown` runs after the CEF message loop exits.
+
+Do not use a single global close-notification flag to infer which browser caused a Win32 close message. Child-browser lifecycle events and main-window close requests are separate concerns.
+
+## Persistence
+
+`BrowserStore` writes application metadata to `%LOCALAPPDATA%/BrowserCtrl/profile.ini`. Chromium cache data is stored below the same application directory. The INI store is intentionally separate from CEF's cache/profile data.
+
+The current persistence layer is synchronous and uses Win32 profile APIs. If it grows, move it behind a storage interface and add migration/versioning before changing the on-disk format.
+
+## Known architectural debt
+
+- The GUI module still contains many unrelated responsibilities and global HWND state.
+- `BrowserCtrlHandler` owns tab and download state in one class.
+- The profile store does not report write failures or version its schema.
+- The download list mixes active in-memory records with completed persisted records.
+- The Chromium sandbox is disabled. This prototype is not suitable for sensitive or untrusted browsing.
+- Automated CI currently checks source hygiene only; a Windows build and interactive CEF test still require a compatible CEF SDK and Windows environment.
+
+These are explicit refactoring targets, not guarantees that the current implementation is production-ready.
