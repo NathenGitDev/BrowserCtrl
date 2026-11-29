@@ -141,6 +141,24 @@ def check_feature_modules(root=ROOT):
     return errors
 
 
+def check_native_ui(root=ROOT):
+    gui = (root / "src/gui/browser_window.cpp").read_text(encoding="utf-8")
+    errors = []
+    for required in ("CreateMainMenu", "WM_INITMENUPOPUP", "kHistoryMenuBase",
+                     "kBookmarkMenuBase", "WC_TABCONTROLW", "TCN_SELCHANGE",
+                     "WC_LISTVIEWW", "LVS_REPORT", "ListView_GetNextItem",
+                     "NM_DBLCLK"):
+        if required not in gui:
+            errors.append(f"native menus, tabs, or report lists are missing: {required}")
+    downloads_window = gui[gui.find("LRESULT CALLBACK DownloadsWindowProc"):
+                           gui.find("void ShowDownloadsWindow")]
+    if "case WM_NOTIFY" not in downloads_window or "NM_DBLCLK" not in downloads_window:
+        errors.append("download list activation must be handled as a notification by its owning window")
+    if "g_tab_buttons" in gui or "kTabButtonBaseId" in gui:
+        errors.append("browser tabs must use the native tab control rather than generated buttons")
+    return errors
+
+
 def main():
     checks = (
         ("required project files", check_required_files),
@@ -150,6 +168,7 @@ def main():
         ("browser lifecycle and download guards", check_browser_lifecycle_guards),
         ("private download classification", check_download_privacy_guards),
         ("privacy, extensions, and engine modules", check_feature_modules),
+        ("native menus, tabs, and report lists", check_native_ui),
     )
     failures = []
     for label, check in checks:
