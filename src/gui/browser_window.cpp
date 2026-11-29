@@ -438,15 +438,23 @@ bool GetSelectedExtension(BrowserCtrl::Extensions::ExtensionInfo& result) {
 }
 
 bool BrowseForExtensionFolder(HWND owner, std::wstring& selected_path) {
+  const HRESULT com_result = OleInitialize(nullptr);
+  if (FAILED(com_result) && com_result != RPC_E_CHANGED_MODE) return false;
+
   BROWSEINFOW browse{};
   browse.hwndOwner = owner;
   browse.lpszTitle = L"Select an unpacked extension folder containing manifest.json";
-  browse.ulFlags = BIF_RETURNONLYFSDIRS | BIF_NEWDIALOGSTYLE;
+  browse.ulFlags = BIF_RETURNONLYFSDIRS;
+  if (com_result != RPC_E_CHANGED_MODE) browse.ulFlags |= BIF_NEWDIALOGSTYLE;
   PIDLIST_ABSOLUTE item = SHBrowseForFolderW(&browse);
-  if (!item) return false;
+  if (!item) {
+    if (SUCCEEDED(com_result)) OleUninitialize();
+    return false;
+  }
   wchar_t path[MAX_PATH]{};
   const bool selected = SHGetPathFromIDListW(item, path) != FALSE;
   CoTaskMemFree(item);
+  if (SUCCEEDED(com_result)) OleUninitialize();
   if (!selected) return false;
   selected_path = path;
   return true;
