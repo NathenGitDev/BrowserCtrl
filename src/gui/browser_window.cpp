@@ -382,6 +382,17 @@ LRESULT CALLBACK DownloadsWindowProc(HWND window, UINT message,
       }
       return 0;
     }
+    case WM_NOTIFY: {
+      const auto* header = reinterpret_cast<const NMHDR*>(lparam);
+      if (header && header->idFrom == kDownloadsListId &&
+          header->code == NM_DBLCLK) {
+        BrowserDownloadInfo item;
+        if (GetSelectedDownload(item) && item.is_complete && !item.full_path.empty())
+          ShellExecuteW(nullptr, L"open", item.full_path.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+        return 0;
+      }
+      break;
+    }
     case WM_COMMAND: {
       if (!g_handler) return 0;
       BrowserDownloadInfo item;
@@ -560,17 +571,6 @@ LRESULT CALLBACK ExtensionsWindowProc(HWND window, UINT message,
         if (button) MoveWindow(button, spec.x, y, spec.width, 28, TRUE);
       }
       return 0;
-    }
-    case WM_NOTIFY: {
-      const auto* header = reinterpret_cast<const NMHDR*>(lparam);
-      if (header && header->idFrom == kDownloadsListId &&
-          header->code == NM_DBLCLK) {
-        BrowserDownloadInfo item;
-        if (GetSelectedDownload(item) && item.is_complete && !item.full_path.empty())
-          ShellExecuteW(nullptr, L"open", item.full_path.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
-        return 0;
-      }
-      return DefWindowProcW(window, message, wparam, lparam);
     }
     case WM_COMMAND: {
       const int command = LOWORD(wparam);
