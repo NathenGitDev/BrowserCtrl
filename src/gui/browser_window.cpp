@@ -55,7 +55,6 @@ constexpr UINT kTabsChangedMessage = WM_APP + 5;
 constexpr UINT kActiveTabChangedMessage = WM_APP + 6;
 constexpr UINT kAllTabsClosedMessage = WM_APP + 7;
 constexpr UINT kBrowserShortcutMessage = WM_APP + 8;
-constexpr UINT kDownloadStatusMessage = WM_APP + 9;
 constexpr UINT kOpenPopupInTabMessage = WM_APP + 10;
 constexpr UINT kDownloadsChangedMessage = WM_APP + 11;
 constexpr int kStatusBarHeight = 24;
@@ -604,7 +603,7 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
         return 0;
       }
       if (command == kNewTabButtonId) {
-        g_handler->CreateTab(L"https://www.google.com");
+        g_handler->CreateTab(L"about:blank");
         return 0;
       }
       if (command == kCloseTabButtonId) {
@@ -752,6 +751,8 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
         ChangeZoom(-0.5);
       } else if (action == 22) {
         ResetZoom();
+      } else if (action == 23) {
+        ShowDownloadsWindow(window);
       } else if (action == 2) {
         g_handler->CreateTab(L"about:blank");
       } else if (action == 3) {
@@ -785,11 +786,6 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
     case kOpenPopupInTabMessage: {
       std::unique_ptr<std::wstring> url(reinterpret_cast<std::wstring*>(lparam));
       if (url && g_handler) g_handler->CreateTab(*url);
-      return 0;
-    }
-    case kDownloadStatusMessage: {
-      std::unique_ptr<std::wstring> status(reinterpret_cast<std::wstring*>(lparam));
-      if (status && g_status_bar) SetWindowTextW(g_status_bar, status->c_str());
       return 0;
     }
     case kDownloadsChangedMessage:
