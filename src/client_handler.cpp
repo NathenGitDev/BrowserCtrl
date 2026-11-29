@@ -351,7 +351,7 @@ void BrowserCtrlHandler::OnAddressChange(CefRefPtr<CefBrowser> browser,
   if (!tab) return;
   tab->url = url.ToWString();
 
-  if (browser->GetIdentifier() == active_identifier_ && main_window_) {
+  if (main_window_) {
     auto* value = new std::wstring(tab->url);
     if (!PostMessageW(main_window_, kAddressChangedMessage,
                       static_cast<WPARAM>(browser->GetIdentifier()),
@@ -367,7 +367,7 @@ void BrowserCtrlHandler::OnTitleChange(CefRefPtr<CefBrowser> browser,
   tab->title = title.ToWString();
   NotifyTabsChanged();
 
-  if (browser->GetIdentifier() == active_identifier_ && main_window_) {
+  if (main_window_) {
     auto* value = new std::wstring(tab->title);
     if (!PostMessageW(main_window_, kTitleChangedMessage,
                       static_cast<WPARAM>(browser->GetIdentifier()),
