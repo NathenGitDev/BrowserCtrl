@@ -1,4 +1,4 @@
-name: Source hygiene
+name: Repository checks
 
 on:
   push:
@@ -8,6 +8,7 @@ permissions:
 
 jobs:
   source-hygiene:
+    name: Source hygiene
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
@@ -18,3 +19,29 @@ jobs:
           python-version: "3.x"
       - name: Check UTF-8, final newlines, and trailing whitespace
         run: python tools/check_source_hygiene.py
+
+  repository-audit:
+    name: Repository structure and safety checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      - name: Validate project files, CMake sources, Python syntax, conflict markers, and lifecycle guards
+        run: python tools/check_repo.py
+
+  unit-tests:
+    name: Repository check unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      - name: Run repository-check tests
+        run: python -m unittest discover -s tests -v
