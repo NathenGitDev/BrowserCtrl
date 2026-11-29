@@ -21,13 +21,13 @@ IGNORED_DIRS = {".git", ".vs", "build", "out"}
 CONFLICT_MARKERS = ("<<<<<<< ", "=======", ">>>>>>> ")
 
 
-def check_required_files():
+def check_required_files(root=ROOT):
     return [f"missing required file: {name}" for name in REQUIRED_FILES
-            if not (ROOT / name).is_file()]
+            if not (root / name).is_file()]
 
 
-def check_cmake_configuration():
-    path = ROOT / "CMakeLists.txt"
+def check_cmake_configuration(root=ROOT):
+    path = root / "CMakeLists.txt"
     content = path.read_text(encoding="utf-8")
     errors = []
     if "if(NOT WIN32)" not in content:
@@ -39,26 +39,26 @@ def check_cmake_configuration():
         errors.append("BrowserCtrl executable source list was not found")
     else:
         for source in re.findall(r"src/[A-Za-z0-9_./-]+\.cpp", match.group(1)):
-            if not (ROOT / source).is_file():
+            if not (root / source).is_file():
                 errors.append(f"CMake references missing source: {source}")
     return errors
 
 
-def check_python_syntax():
+def check_python_syntax(root=ROOT):
     errors = []
-    for path in sorted(ROOT.rglob("*.py")):
-        if any(part in IGNORED_DIRS for part in path.relative_to(ROOT).parts):
+    for path in sorted(root.rglob("*.py")):
+        if any(part in IGNORED_DIRS for part in path.relative_to(root).parts):
             continue
         try:
             ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
         except (UnicodeDecodeError, SyntaxError) as error:
-            errors.append(f"{path.relative_to(ROOT)}: Python syntax error: {error}")
+            errors.append(f"{path.relative_to(root)}: Python syntax error: {error}")
     return errors
 
 
-def check_conflict_markers():
+def check_conflict_markers(root=ROOT):
     errors = []
-    for path in sorted(ROOT.rglob("*")):
+    for path in sorted(root.rglob("*")):
         if (not path.is_file() or path.suffix.lower() not in TEXT_SUFFIXES
                 or any(part in IGNORED_DIRS for part in path.relative_to(ROOT).parts)):
             continue
@@ -68,13 +68,13 @@ def check_conflict_markers():
             continue
         for number, line in enumerate(lines, 1):
             if line.startswith(CONFLICT_MARKERS):
-                errors.append(f"{path.relative_to(ROOT)}:{number}: merge-conflict marker")
+                errors.append(f"{path.relative_to(root)}:{number}: merge-conflict marker")
     return errors
 
 
-def check_browser_lifecycle_guards():
-    header = (ROOT / "src/client_handler.h").read_text(encoding="utf-8")
-    source = (ROOT / "src/client_handler.cpp").read_text(encoding="utf-8")
+def check_browser_lifecycle_guards(root=ROOT):
+    header = (root / "src/client_handler.h").read_text(encoding="utf-8")
+    source = (root / "src/client_handler.cpp").read_text(encoding="utf-8")
     errors = []
     if "pending_creations_" not in header:
         errors.append("browser handler must track pending browser creations")
