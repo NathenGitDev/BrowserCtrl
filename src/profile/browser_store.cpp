@@ -11,6 +11,7 @@
 
 namespace {
 constexpr int kMaximumHistoryEntries = 500;
+constexpr size_t kMaximumBookmarkEntries = 1000;
 
 std::wstring EntryKey(int index, const wchar_t* suffix) {
   return L"entry" + std::to_wstring(index) + suffix;
@@ -83,6 +84,14 @@ void BrowserStore::AddBookmark(const std::wstring& url,
     entries.push_back({title, url});
   }
 
+  // Keep the persisted count within the same limit used by GetBookmarks().
+  // Otherwise bookmarks beyond the read limit become invisible on restart.
+  if (entries.size() > kMaximumBookmarkEntries) {
+    entries.erase(entries.begin(),
+                  entries.begin() + static_cast<std::ptrdiff_t>(
+                      entries.size() - kMaximumBookmarkEntries));
+  }
+
   WritePrivateProfileStringW(L"Bookmarks", L"count",
       std::to_wstring(entries.size()).c_str(), profile_path_.c_str());
   for (size_t i = 0; i < entries.size(); ++i) {
@@ -99,11 +108,22 @@ void BrowserStore::AddHistory(const std::wstring& url,
   if (url.empty() || profile_path_.empty() ||
       url == L"about:blank" || url.rfind(L"chrome:", 0) == 0) return;
   auto entries = GetHistory(kMaximumHistoryEntries);
-  if (!entries.empty() && entries.back().url == url) {
-    entries.back().title = title;
+
+  // A revisit should become the newest history entry rather than leaving
+  // duplicate URLs scattered through the history list.
+  auto existing = std::find_if(entries.begin(), entries.end(),
+      [&url](const BrowserEntry& item) { return item.url == url; });
+  if (existing != entries.end()) {
+    existing->title = title;
+    if (std::next(existing) != entries.end()) {
+      BrowserEntry updated = std::move(*existing);
+      entries.erase(existing);
+      entries.push_back(std::move(updated));
+    }
   } else {
     entries.push_back({title, url});
   }
+
   if (entries.size() > kMaximumHistoryEntries) {
     entries.erase(entries.begin(),
                   entries.begin() + (entries.size() - kMaximumHistoryEntries));
