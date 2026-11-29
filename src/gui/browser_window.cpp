@@ -95,6 +95,8 @@ HWND g_zoom_out = nullptr;
 HWND g_zoom_reset = nullptr;
 HWND g_zoom_in = nullptr;
 HWND g_status_bar = nullptr;
+HMENU g_history_menu = nullptr;
+HMENU g_bookmarks_menu = nullptr;
 BrowserStore* g_store = nullptr;
 BrowserCtrl::Extensions::ExtensionManager* g_extension_manager = nullptr;
 std::vector<BrowserEntry> g_menu_entries;
@@ -233,16 +235,37 @@ std::wstring DescribeDownload(const BrowserDownloadInfo& item) {
   return text;
 }
 
+void AddListViewColumn(HWND list, int index, const wchar_t* title, int width) {
+  LVCOLUMNW column{};
+  column.mask = LVCF_TEXT | LVCF_WIDTH | LVCF_SUBITEM;
+  column.pszText = const_cast<wchar_t*>(title);
+  column.cx = width;
+  column.iSubItem = index;
+  ListView_InsertColumn(list, index, &column);
+}
+
+void SetListViewCell(HWND list, int row, int column, const std::wstring& value) {
+  LVITEMW item{};
+  item.iItem = row;
+  item.iSubItem = column;
+  item.pszText = const_cast<wchar_t*>(value.c_str());
+  if (column == 0) {
+    item.mask = LVIF_TEXT;
+    ListView_InsertItem(list, &item);
+  } else {
+    item.mask = LVIF_TEXT;
+    ListView_SetItem(list, &item);
+  }
+}
+
 void RefreshDownloadsWindow() {
   if (!g_downloads_list || !IsWindow(g_downloads_list) || !g_handler) return;
   int selected_id = -1;
-  const LRESULT selected = SendMessageW(g_downloads_list, LB_GETCURSEL, 0, 0);
-  if (selected != LB_ERR) {
-    if (static_cast<size_t>(selected) < g_visible_downloads.size())
-      selected_id = g_visible_downloads[static_cast<size_t>(selected)].identifier;
-  }
+  const int selected = ListView_GetNextItem(g_downloads_list, -1, LVNI_SELECTED);
+  if (selected >= 0 && static_cast<size_t>(selected) < g_visible_downloads.size())
+    selected_id = g_visible_downloads[static_cast<size_t>(selected)].identifier;
 
-  SendMessageW(g_downloads_list, LB_RESETCONTENT, 0, 0);
+  ListView_DeleteAllItems(g_downloads_list);
   g_visible_downloads = g_handler->GetDownloads();
   if (g_store) {
     const auto saved = g_store->GetDownloads();
@@ -267,21 +290,31 @@ void RefreshDownloadsWindow() {
   }
   int restore_index = -1;
   for (size_t i = 0; i < g_visible_downloads.size(); ++i) {
-    const std::wstring row = DescribeDownload(g_visible_downloads[i]);
-    SendMessageW(g_downloads_list, LB_ADDSTRING, 0,
-                 reinterpret_cast<LPARAM>(row.c_str()));
-    if (g_visible_downloads[i].identifier == selected_id)
-      restore_index = static_cast<int>(i);
+    const auto& item = g_visible_downloads[i];
+    const std::wstring name = item.file_name.empty() ? item.url : item.file_name;
+    const std::wstring status = item.is_complete ? L"Complete" :
+        item.is_canceled ? L"Canceled" : item.is_paused ? L"Paused" : L"Downloading";
+    const std::wstring progress = item.percent_complete >= 0
+        ? std::to_wstring(item.percent_complete) + L"%" : L"—";
+    std::wstring size = FormatDownloadBytes(item.received_bytes);
+    if (item.total_bytes > 0) size += L" / " + FormatDownloadBytes(item.total_bytes);
+    SetListViewCell(g_downloads_list, static_cast<int>(i), 0, name);
+    SetListViewCell(g_downloads_list, static_cast<int>(i), 1, status);
+    SetListViewCell(g_downloads_list, static_cast<int>(i), 2, progress);
+    SetListViewCell(g_downloads_list, static_cast<int>(i), 3, size);
+    if (item.identifier == selected_id) restore_index = static_cast<int>(i);
   }
   if (restore_index >= 0)
-    SendMessageW(g_downloads_list, LB_SETCURSEL, restore_index, 0);
+    ListView_SetItemState(g_downloads_list, restore_index,
+                          LVIS_SELECTED | LVIS_FOCUSED,
+                          LVIS_SELECTED | LVIS_FOCUSED);
 }
 
 bool GetSelectedDownload(BrowserDownloadInfo& result) {
   if (!g_downloads_list || !g_handler) return false;
-  const LRESULT selected = SendMessageW(g_downloads_list, LB_GETCURSEL, 0, 0);
-  if (selected == LB_ERR) return false;
-  if (static_cast<size_t>(selected) >= g_visible_downloads.size()) return false;
+  const int selected = ListView_GetNextItem(g_downloads_list, -1, LVNI_SELECTED);
+  if (selected < 0 || static_cast<size_t>(selected) >= g_visible_downloads.size())
+    return false;
   result = g_visible_downloads[static_cast<size_t>(selected)];
   return true;
 }
@@ -291,11 +324,20 @@ LRESULT CALLBACK DownloadsWindowProc(HWND window, UINT message,
   switch (message) {
     case WM_CREATE: {
       g_downloads_list = CreateWindowExW(
-          WS_EX_CLIENTEDGE, L"LISTBOX", nullptr,
-          WS_CHILD | WS_VISIBLE | WS_VSCROLL | LBS_NOTIFY | LBS_NOINTEGRALHEIGHT,
+          WS_EX_CLIENTEDGE, WC_LISTVIEWW, nullptr,
+          WS_CHILD | WS_VISIBLE | WS_TABSTOP | LVS_REPORT | LVS_SINGLESEL |
+              LVS_SHOWSELALWAYS,
           8, 8, 760, 320, window,
           reinterpret_cast<HMENU>(static_cast<INT_PTR>(kDownloadsListId)),
           GetModuleHandleW(nullptr), nullptr);
+      if (g_downloads_list) {
+        ListView_SetExtendedListViewStyle(g_downloads_list,
+            LVS_EX_FULLROWSELECT | LVS_EX_DOUBLEBUFFER | LVS_EX_LABELTIP);
+        AddListViewColumn(g_downloads_list, 0, L"File", 300);
+        AddListViewColumn(g_downloads_list, 1, L"Status", 110);
+        AddListViewColumn(g_downloads_list, 2, L"Progress", 90);
+        AddListViewColumn(g_downloads_list, 3, L"Size", 180);
+      }
       const struct ButtonSpec { int id; const wchar_t* label; int width; } buttons[] = {
           {kPauseDownloadId, L"Pause", 64},
           {kResumeDownloadId, L"Resume", 72},
@@ -338,7 +380,7 @@ LRESULT CALLBACK DownloadsWindowProc(HWND window, UINT message,
       return 0;
     }
     case WM_COMMAND: {
-      if (LOWORD(wparam) == kDownloadsListId && HIWORD(wparam) == LBN_DBLCLK) {
+      if (LOWORD(wparam) == kDownloadsListId && HIWORD(wparam) == NM_DBLCLK) {
         BrowserDownloadInfo item;
         if (GetSelectedDownload(item) && item.is_complete && !item.full_path.empty())
           ShellExecuteW(nullptr, L"open", item.full_path.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
@@ -411,28 +453,27 @@ void ShowDownloadsWindow(HWND owner) {
 void RefreshExtensionsWindow() {
   if (!g_extensions_list || !IsWindow(g_extensions_list) ||
       !g_extension_manager) return;
-  SendMessageW(g_extensions_list, LB_RESETCONTENT, 0, 0);
+  ListView_DeleteAllItems(g_extensions_list);
+  int row = 0;
   for (const auto& extension : g_extension_manager->GetExtensions()) {
-    const std::wstring label = extension.name +
-        (extension.enabled ? L"  —  Enabled" : L"  —  Disabled");
-    SendMessageW(g_extensions_list, LB_ADDSTRING, 0,
-                 reinterpret_cast<LPARAM>(label.c_str()));
+    SetListViewCell(g_extensions_list, row, 0, extension.name);
+    SetListViewCell(g_extensions_list, row, 1,
+        extension.enabled ? L"Enabled (restart to apply)" : L"Disabled (restart to apply)");
+    SetListViewCell(g_extensions_list, row, 2, extension.directory);
+    ++row;
   }
   if (g_extension_status) {
     SetWindowTextW(g_extension_status,
         L"Changes are saved now. Restart BrowserCtrl to apply them.");
   }
-  if (SendMessageW(g_extensions_list, LB_GETCOUNT, 0, 0) > 0)
-    SendMessageW(g_extensions_list, LB_SETCURSEL, 0, 0);
+  
 }
 
 bool GetSelectedExtension(BrowserCtrl::Extensions::ExtensionInfo& result) {
   if (!g_extensions_list || !g_extension_manager) return false;
-  const LRESULT selected =
-      SendMessageW(g_extensions_list, LB_GETCURSEL, 0, 0);
+  const int selected = ListView_GetNextItem(g_extensions_list, -1, LVNI_SELECTED);
   const auto& extensions = g_extension_manager->GetExtensions();
-  if (selected == LB_ERR ||
-      static_cast<size_t>(selected) >= extensions.size()) return false;
+  if (selected < 0 || static_cast<size_t>(selected) >= extensions.size()) return false;
   result = extensions[static_cast<size_t>(selected)];
   return true;
 }
@@ -465,11 +506,19 @@ LRESULT CALLBACK ExtensionsWindowProc(HWND window, UINT message,
   switch (message) {
     case WM_CREATE: {
       g_extensions_list = CreateWindowExW(
-          WS_EX_CLIENTEDGE, L"LISTBOX", nullptr,
-          WS_CHILD | WS_VISIBLE | WS_VSCROLL | LBS_NOTIFY | LBS_NOINTEGRALHEIGHT,
+          WS_EX_CLIENTEDGE, WC_LISTVIEWW, nullptr,
+          WS_CHILD | WS_VISIBLE | WS_TABSTOP | LVS_REPORT | LVS_SINGLESEL |
+              LVS_SHOWSELALWAYS,
           8, 8, 680, 300, window,
           reinterpret_cast<HMENU>(static_cast<INT_PTR>(kExtensionsListId)),
           GetModuleHandleW(nullptr), nullptr);
+      if (g_extensions_list) {
+        ListView_SetExtendedListViewStyle(g_extensions_list,
+            LVS_EX_FULLROWSELECT | LVS_EX_DOUBLEBUFFER | LVS_EX_LABELTIP);
+        AddListViewColumn(g_extensions_list, 0, L"Extension", 180);
+        AddListViewColumn(g_extensions_list, 1, L"State", 180);
+        AddListViewColumn(g_extensions_list, 2, L"Folder", 300);
+      }
       CreateWindowExW(0, L"BUTTON", L"Install folder...",
           WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON, 8, 320, 112, 28, window,
           reinterpret_cast<HMENU>(static_cast<INT_PTR>(kInstallExtensionId)),
@@ -517,8 +566,7 @@ LRESULT CALLBACK ExtensionsWindowProc(HWND window, UINT message,
     }
     case WM_COMMAND: {
       const int command = LOWORD(wparam);
-      if (command == kExtensionsListId && HIWORD(wparam) == LBN_SELCHANGE)
-        return 0;
+      
       if (!g_extension_manager) return 0;
       if (command == kInstallExtensionId) {
         std::wstring source;
@@ -1116,7 +1164,7 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
 }  // namespace
 
 HWND CreateMainWindow(HINSTANCE instance) {
-  INITCOMMONCONTROLSEX controls{sizeof(controls), ICC_STANDARD_CLASSES};
+  INITCOMMONCONTROLSEX controls{sizeof(controls), ICC_STANDARD_CLASSES | ICC_LISTVIEW_CLASSES};
   InitCommonControlsEx(&controls);
 
   WNDCLASSEXW window_class{};
