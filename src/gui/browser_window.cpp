@@ -450,11 +450,11 @@ void ResizeControls(HWND window) {
   const int address_left = 226;
   if (g_address_bar) {
     MoveWindow(g_address_bar, address_left, kTabBarHeight + 8,
-               std::max(100, width - 540), 26, TRUE);
+               std::max(100, width - 560), 26, TRUE);
   }
-  if (g_bookmark_button) MoveWindow(g_bookmark_button, width - 306, kTabBarHeight + 8, 62, 26, TRUE);
-  if (g_history_button) MoveWindow(g_history_button, width - 240, kTabBarHeight + 8, 62, 26, TRUE);
-  if (g_downloads_button) MoveWindow(g_downloads_button, width - 174, kTabBarHeight + 8, 62, 26, TRUE);
+  if (g_bookmark_button) MoveWindow(g_bookmark_button, width - 326, kTabBarHeight + 8, 62, 26, TRUE);
+  if (g_history_button) MoveWindow(g_history_button, width - 260, kTabBarHeight + 8, 62, 26, TRUE);
+  if (g_downloads_button) MoveWindow(g_downloads_button, width - 184, kTabBarHeight + 8, 74, 26, TRUE);
   if (g_status_bar) MoveWindow(g_status_bar, 8, client.bottom - kStatusBarHeight, std::max(100, width - 16), 20, TRUE);
   if (g_go_button) MoveWindow(g_go_button, width - 78, kTabBarHeight + 8, 36, 26, TRUE);
   if (g_close_tab_button) MoveWindow(g_close_tab_button, width - 38, kTabBarHeight + 8, 30, 26, TRUE);
