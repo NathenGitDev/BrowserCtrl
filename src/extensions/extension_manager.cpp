@@ -8,9 +8,9 @@
 
 namespace BrowserCtrl::Extensions {
 
-bool ExtensionManager::LoadInstalled(CefRefPtr<CefRequestContext> context) {
+bool ExtensionManager::DiscoverInstalled() {
   discovered_extensions_.clear();
-  if (!context) return false;
+  load_extension_argument_.clear();
 
   wchar_t local_app_data[MAX_PATH]{};
   if (FAILED(SHGetFolderPathW(nullptr, CSIDL_LOCAL_APPDATA, nullptr,
@@ -45,8 +45,8 @@ bool ExtensionManager::LoadInstalled(CefRefPtr<CefRequestContext> context) {
       continue;
     }
 
-    // CEF validates and parses the manifest. Loading is asynchronous inside CEF.
-    context->LoadExtension(extension_path, nullptr, nullptr);
+    if (!load_extension_argument_.empty()) load_extension_argument_ += L",";
+    load_extension_argument_ += extension_path;
     discovered_extensions_.push_back(extension_path);
   } while (FindNextFileW(search, &entry));
 
@@ -56,6 +56,10 @@ bool ExtensionManager::LoadInstalled(CefRefPtr<CefRequestContext> context) {
 
 const std::wstring& ExtensionManager::GetExtensionDirectory() const {
   return extension_directory_;
+}
+
+const std::wstring& ExtensionManager::GetLoadExtensionArgument() const {
+  return load_extension_argument_;
 }
 
 std::size_t ExtensionManager::GetDiscoveredCount() const {
