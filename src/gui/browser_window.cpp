@@ -218,9 +218,8 @@ void RefreshDownloadsWindow() {
   int selected_id = -1;
   const LRESULT selected = SendMessageW(g_downloads_list, LB_GETCURSEL, 0, 0);
   if (selected != LB_ERR) {
-    const auto current = g_handler->GetDownloads();
-    if (static_cast<size_t>(selected) < current.size())
-      selected_id = current[static_cast<size_t>(selected)].identifier;
+    if (static_cast<size_t>(selected) < g_visible_downloads.size())
+      selected_id = g_visible_downloads[static_cast<size_t>(selected)].identifier;
   }
 
   SendMessageW(g_downloads_list, LB_RESETCONTENT, 0, 0);
