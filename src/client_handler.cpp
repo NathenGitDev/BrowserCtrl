@@ -30,7 +30,10 @@ void BrowserCtrlHandler::SetMainWindow(HWND window) {
 bool BrowserCtrlHandler::CreateTab(const std::wstring& url, bool private_mode) {
   CefRefPtr<CefRequestContext> context;
   if (private_mode) {
-    context = BrowserCtrl::Privacy::CreatePrivateRequestContext();
+    if (!private_context_) {
+      private_context_ = BrowserCtrl::Privacy::CreatePrivateRequestContext();
+    }
+    context = private_context_;
     if (!context) return false;
   }
   return CreateTab(url, context, private_mode);
@@ -41,6 +44,8 @@ bool BrowserCtrlHandler::CreateTab(
     CefRefPtr<CefRequestContext> request_context,
     bool private_mode) {
   if (!main_window_ || closing_all_) return false;
+  if (private_mode && !request_context) return false;
+  if (private_mode) private_context_ = request_context;
 
   RECT client{};
   GetClientRect(main_window_, &client);
@@ -55,10 +60,18 @@ bool BrowserCtrlHandler::CreateTab(
 
   CefBrowserSettings settings;
   ++pending_creations_;
+  if (private_mode) ++pending_private_creations_;
   if (!CefBrowserHost::CreateBrowser(
           window_info, this, CefString(url), settings, nullptr,
           request_context)) {
     --pending_creations_;
+    if (private_mode && pending_private_creations_ > 0)
+      --pending_private_creations_;
+    if (private_mode && pending_private_creations_ == 0 &&
+        std::none_of(tabs_.begin(), tabs_.end(),
+                     [](const Tab& tab) { return tab.is_private; })) {
+      private_context_ = nullptr;
+    }
     return false;
   }
   return true;
@@ -368,6 +381,8 @@ void BrowserCtrlHandler::OnAfterCreated(CefRefPtr<CefBrowser> browser) {
   tab.is_private = tab.request_context &&
                    !tab.request_context->IsGlobal() &&
                    tab.request_context->GetCachePath().empty();
+  if (tab.is_private && pending_private_creations_ > 0)
+    --pending_private_creations_;
   tabs_.push_back(std::move(tab));
 
   active_identifier_ = browser->GetIdentifier();
@@ -387,10 +402,18 @@ bool BrowserCtrlHandler::DoClose(CefRefPtr<CefBrowser> browser) {
 
 void BrowserCtrlHandler::OnBeforeClose(CefRefPtr<CefBrowser> browser) {
   const int identifier = browser->GetIdentifier();
+  const Tab* closing_tab = FindTab(identifier);
+  const bool closing_private = closing_tab && closing_tab->is_private;
   tabs_.erase(std::remove_if(tabs_.begin(), tabs_.end(),
       [identifier](const Tab& tab) {
         return tab.browser && tab.browser->GetIdentifier() == identifier;
       }), tabs_.end());
+
+  if (closing_private && pending_private_creations_ == 0 &&
+      std::none_of(tabs_.begin(), tabs_.end(),
+                   [](const Tab& tab) { return tab.is_private; })) {
+    private_context_ = nullptr;
+  }
 
   if (active_identifier_ == identifier) {
     active_identifier_ = tabs_.empty() ? -1 : tabs_.back().browser->GetIdentifier();
