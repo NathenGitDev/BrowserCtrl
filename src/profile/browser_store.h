@@ -16,6 +16,8 @@ class BrowserStore {
   std::vector<BrowserEntry> GetBookmarks() const;
   void AddHistory(const std::wstring& url, const std::wstring& title);
   std::vector<BrowserEntry> GetHistory(int limit = 100) const;
+  void SaveSession(const std::vector<BrowserEntry>& tabs);
+  std::vector<BrowserEntry> GetSession() const;
 
  private:
   std::wstring profile_path_;
