@@ -50,6 +50,8 @@ bool BrowserCtrlHandler::CreateTab(
       main_window_,
       CefRect(bounds.left, bounds.top, bounds.right - bounds.left,
               bounds.bottom - bounds.top));
+  // Chrome runtime + Chrome style is required for Chromium extension support.
+  window_info.runtime_style = CEF_RUNTIME_STYLE_CHROME;
 
   CefBrowserSettings settings;
   ++pending_creations_;
