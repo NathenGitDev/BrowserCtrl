@@ -206,10 +206,12 @@ std::wstring DescribeDownload(const BrowserDownloadInfo& item) {
   else if (item.percent_complete >= 0)
     text += L"  —  " + std::to_wstring(item.percent_complete) + L"%";
   else text += L"  —  Downloading";
-  text += L"  (" + FormatDownloadBytes(item.received_bytes);
-  if (item.total_bytes > 0)
-    text += L" / " + FormatDownloadBytes(item.total_bytes);
-  text += L")";
+  if (item.received_bytes >= 0) {
+    text += L"  (" + FormatDownloadBytes(item.received_bytes);
+    if (item.total_bytes > 0)
+      text += L" / " + FormatDownloadBytes(item.total_bytes);
+    text += L")";
+  }
   return text;
 }
 
@@ -241,6 +243,7 @@ void RefreshDownloadsWindow() {
       item.url = entry.url;
       item.is_complete = true;
       item.percent_complete = 100;
+      item.received_bytes = -1;
       g_visible_downloads.push_back(std::move(item));
     }
   }
