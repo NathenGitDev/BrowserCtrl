@@ -1,31 +1,22 @@
 #include "browser_window.h"
-
 #include <commctrl.h>
-
 #include <memory>
 #include <string>
-
 #include "include/cef_browser.h"
 #include "include/cef_parser.h"
-
 #include "client_handler.h"
 
 namespace BrowserCtrl::GUI {
 namespace {
 constexpr wchar_t kWindowClass[] = L"BrowserCtrlWindow";
-constexpr int kBackButtonId = 1001;
-constexpr int kForwardButtonId = 1002;
-constexpr int kReloadButtonId = 1003;
-constexpr int kAddressBarId = 1004;
-constexpr int kGoButtonId = 1005;
+constexpr int kBackButtonId = 1001, kForwardButtonId = 1002,
+              kReloadButtonId = 1003, kAddressBarId = 1004, kGoButtonId = 1005;
 constexpr int kToolbarHeight = 42;
-
 constexpr UINT kAddressChangedMessage = WM_APP + 1;
 constexpr UINT kTitleChangedMessage = WM_APP + 2;
 constexpr UINT kBrowserCreatedMessage = WM_APP + 3;
 constexpr UINT kNavigationStateMessage = WM_APP + 4;
 
-HWND g_main_window = nullptr;
 HWND g_back_button = nullptr;
 HWND g_forward_button = nullptr;
 HWND g_reload_button = nullptr;
@@ -35,7 +26,7 @@ BrowserCtrlHandler* g_handler = nullptr;
 
 std::wstring ReadAddressBar() {
   const int length = GetWindowTextLengthW(g_address_bar);
-  std::wstring value(static_cast<size_t>(length) + 1, L'\\0');
+  std::wstring value(static_cast<size_t>(length) + 1, L'\0');
   GetWindowTextW(g_address_bar, value.data(), length + 1);
   value.resize(static_cast<size_t>(length));
   return value;
@@ -49,8 +40,7 @@ bool HasUriScheme(const std::wstring& value) {
     return false;
   }
 
-  // A numeric suffix such as "localhost:3000" is a host and port, not a
-  // URI scheme. Leave it to the normal https:// prefixing path.
+  // Treat a numeric suffix such as localhost:3000 as a host port, not a scheme.
   if (colon + 1 < value.size() && value[colon + 1] >= L'0' &&
       value[colon + 1] <= L'9') {
     bool port_only = true;
@@ -66,9 +56,7 @@ bool HasUriScheme(const std::wstring& value) {
   }
 
   if (!((value[0] >= L'A' && value[0] <= L'Z') ||
-        (value[0] >= L'a' && value[0] <= L'z'))) {
-    return false;
-  }
+        (value[0] >= L'a' && value[0] <= L'z'))) return false;
 
   for (size_t i = 1; i < colon; ++i) {
     const wchar_t c = value[i];
@@ -86,29 +74,24 @@ std::string ToUtf8(const std::wstring& value) {
 
 void NavigateToAddress() {
   if (!g_handler) return;
-
   auto browser = g_handler->GetBrowser();
   if (!browser) return;
 
   std::wstring address = ReadAddressBar();
   if (address.empty()) return;
 
-  const bool has_space =
-      address.find_first_of(L" \\t\\r\\n") != std::wstring::npos;
-  if (has_space) {
+  if (address.find_first_of(L" \t\r\n") != std::wstring::npos) {
     const CefString encoded = CefURIEncode(ToUtf8(address), true);
     address = L"https://www.google.com/search?q=" + encoded.ToWString();
   } else if (!HasUriScheme(address)) {
     address = L"https://" + address;
   }
-
   browser->GetMainFrame()->LoadURL(ToUtf8(address));
 }
 
 void ResizeControls(HWND window) {
   RECT client{};
   GetClientRect(window, &client);
-
   const int width = client.right - client.left;
   const int address_left = 8 + 3 * 70 + 3 * 4;
   const int address_width = width - address_left - 84;
@@ -129,9 +112,7 @@ void ResizeControls(HWND window) {
       if (browser_window) {
         MoveWindow(browser_window, 0, kToolbarHeight, client.right,
                    client.bottom > kToolbarHeight
-                       ? client.bottom - kToolbarHeight
-                       : 0,
-                   TRUE);
+                       ? client.bottom - kToolbarHeight : 0, TRUE);
       }
     }
   }
@@ -145,14 +126,12 @@ LRESULT CALLBACK AddressBarSubclassProc(HWND window, UINT message,
     NavigateToAddress();
     return 0;
   }
-
   if (message == WM_KEYDOWN && wparam == 'L' &&
       (GetKeyState(VK_CONTROL) & 0x8000)) {
     SetFocus(window);
     SendMessageW(window, EM_SETSEL, 0, -1);
     return 0;
   }
-
   return DefSubclassProc(window, message, wparam, lparam);
 }
 
@@ -186,20 +165,14 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
           740, 8, 68, 26, window,
           reinterpret_cast<HMENU>(static_cast<INT_PTR>(kGoButtonId)),
           GetModuleHandleW(nullptr), nullptr);
-
       if (!g_back_button || !g_forward_button || !g_reload_button ||
-          !g_address_bar || !g_go_button) {
-        return -1;
-      }
-
+          !g_address_bar || !g_go_button) return -1;
       SetWindowSubclass(g_address_bar, AddressBarSubclassProc, 1, 0);
       return 0;
     }
-
     case WM_SIZE:
       ResizeControls(window);
       return 0;
-
     case WM_COMMAND:
       if (!g_handler) return 0;
       if (LOWORD(wparam) == kGoButtonId) {
@@ -217,25 +190,18 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
                    browser->CanGoForward()) {
           browser->GoForward();
         } else if (LOWORD(wparam) == kReloadButtonId) {
-          if (browser->IsLoading()) {
-            browser->GetHost()->StopLoad();
-          } else {
-            browser->Reload();
-          }
+          if (browser->IsLoading()) browser->GetHost()->StopLoad();
+          else browser->Reload();
         }
         return 0;
       }
       break;
-
     case kAddressChangedMessage: {
       std::unique_ptr<std::wstring> address(
           reinterpret_cast<std::wstring*>(lparam));
-      if (address && g_address_bar) {
-        SetWindowTextW(g_address_bar, address->c_str());
-      }
+      if (address && g_address_bar) SetWindowTextW(g_address_bar, address->c_str());
       return 0;
     }
-
     case kTitleChangedMessage: {
       std::unique_ptr<std::wstring> title(
           reinterpret_cast<std::wstring*>(lparam));
@@ -246,11 +212,9 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
       }
       return 0;
     }
-
     case kBrowserCreatedMessage:
       ResizeControls(window);
       return 0;
-
     case kNavigationStateMessage: {
       const WPARAM state = wparam;
       EnableWindow(g_back_button, (state & 2u) != 0);
@@ -258,23 +222,19 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
       SetWindowTextW(g_reload_button, (state & 1u) ? L"Stop" : L"Reload");
       return 0;
     }
-
     case WM_CLOSE:
       if (g_handler && !g_handler->IsClosing()) {
         auto browser = g_handler->GetBrowser();
         if (browser) {
-          // Let CEF process beforeunload before Windows destroys the host.
           browser->GetHost()->CloseBrowser(false);
           return 0;
         }
       }
       break;
-
     case WM_DESTROY:
       PostQuitMessage(0);
       return 0;
   }
-
   return DefWindowProcW(window, message, wparam, lparam);
 }
 }  // namespace
@@ -287,22 +247,16 @@ HWND CreateMainWindow(HINSTANCE instance) {
   window_class.hCursor = LoadCursorW(nullptr, IDC_ARROW);
   window_class.hbrBackground = reinterpret_cast<HBRUSH>(COLOR_WINDOW + 1);
   window_class.lpszClassName = kWindowClass;
-
   if (!RegisterClassExW(&window_class) &&
-      GetLastError() != ERROR_CLASS_ALREADY_EXISTS) {
-    return nullptr;
-  }
+      GetLastError() != ERROR_CLASS_ALREADY_EXISTS) return nullptr;
 
-  g_main_window = CreateWindowExW(
-      0, kWindowClass, L"BrowserCtrl",
-      WS_OVERLAPPEDWINDOW,
+  return CreateWindowExW(
+      0, kWindowClass, L"BrowserCtrl", WS_OVERLAPPEDWINDOW,
       CW_USEDEFAULT, CW_USEDEFAULT, 1200, 800,
       nullptr, nullptr, instance, nullptr);
-  return g_main_window;
 }
 
 void SetBrowserHandler(BrowserCtrlHandler* handler) {
   g_handler = handler;
 }
-
 }  // namespace BrowserCtrl::GUI
