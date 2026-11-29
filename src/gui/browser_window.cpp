@@ -408,9 +408,12 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
       DestroyWindow(window);
       return 0;
     case WM_CLOSE:
-      if (g_handler && !g_handler->IsClosing()) {
-        g_handler->CloseAllTabs();
-        return 0;
+      if (g_handler) {
+        if (g_handler->ConsumeCefCloseNotification()) return 0;
+        if (g_handler->HasOpenTabs()) {
+          if (!g_handler->IsClosing()) g_handler->CloseAllTabs();
+          return 0;
+        }
       }
       break;
     case WM_DESTROY:
