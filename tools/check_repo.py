@@ -89,6 +89,8 @@ def check_browser_lifecycle_guards(root=ROOT):
         errors.append("download history must have a bounded in-memory record policy")
     if "IsPrivateTab" not in source:
         errors.append("browser handler must expose private-tab state")
+    if "pending_private_creations_" not in header or "private_context_" not in header:
+        errors.append("private context lifetime must be tracked across tab creation and closure")
     return errors
 
 
