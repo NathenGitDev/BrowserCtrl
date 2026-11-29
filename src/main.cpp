@@ -38,7 +38,18 @@ int APIENTRY wWinMain(HINSTANCE instance, HINSTANCE, wchar_t*, int show_command)
   ShowWindow(main_window, show_command);
   UpdateWindow(main_window);
 
-  if (!handler->CreateTab(L"https://example.com")) {
+  const auto saved_tabs = store.GetSession();
+  bool created_any_tab = false;
+  if (saved_tabs.empty()) {
+    created_any_tab = handler->CreateTab(L"https://example.com");
+  } else {
+    for (const auto& tab : saved_tabs) {
+      if (tab.url.empty()) continue;
+      if (handler->CreateTab(tab.url)) created_any_tab = true;
+    }
+  }
+
+  if (!created_any_tab) {
     DestroyWindow(main_window);
     BrowserCtrl::GUI::SetBrowserHandler(nullptr);
     handler = nullptr;
