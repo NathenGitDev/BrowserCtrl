@@ -147,6 +147,8 @@ class BrowserCtrlHandler final : public CefClient,
   int active_identifier_ = -1;
   bool closing_all_ = false;
   size_t pending_creations_ = 0;
+  size_t pending_private_creations_ = 0;
+  CefRefPtr<CefRequestContext> private_context_;
 
   IMPLEMENT_REFCOUNTING(BrowserCtrlHandler);
 };
