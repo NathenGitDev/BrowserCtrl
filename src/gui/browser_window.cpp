@@ -1,6 +1,7 @@
 #include "browser_window.h"
 
 #include <commctrl.h>
+#include <shellapi.h>
 
 #include <algorithm>
 #include <memory>
@@ -15,6 +16,7 @@
 namespace BrowserCtrl::GUI {
 namespace {
 constexpr wchar_t kWindowClass[] = L"BrowserCtrlWindow";
+constexpr wchar_t kDownloadsWindowClass[] = L"BrowserCtrlDownloadsWindow";
 constexpr int kBackButtonId = 1001;
 constexpr int kForwardButtonId = 1002;
 constexpr int kReloadButtonId = 1003;
@@ -24,12 +26,20 @@ constexpr int kNewTabButtonId = 1006;
 constexpr int kCloseTabButtonId = 1007;
 constexpr int kBookmarkButtonId = 1008;
 constexpr int kHistoryButtonId = 1009;
+constexpr int kDownloadsButtonId = 1016;
 constexpr int kFindEditId = 1010;
 constexpr int kFindPreviousId = 1011;
 constexpr int kFindNextId = 1012;
 constexpr int kZoomOutId = 1013;
 constexpr int kZoomResetId = 1014;
 constexpr int kZoomInId = 1015;
+constexpr int kDownloadsListId = 6101;
+constexpr int kPauseDownloadId = 6102;
+constexpr int kResumeDownloadId = 6103;
+constexpr int kCancelDownloadId = 6104;
+constexpr int kOpenDownloadId = 6105;
+constexpr int kShowDownloadFolderId = 6106;
+constexpr int kClearDownloadsId = 6107;
 constexpr int kBookmarkMenuBase = 4000;
 constexpr int kHistoryMenuBase = 5000;
 constexpr int kTabButtonBaseId = 2000;
@@ -47,6 +57,7 @@ constexpr UINT kAllTabsClosedMessage = WM_APP + 7;
 constexpr UINT kBrowserShortcutMessage = WM_APP + 8;
 constexpr UINT kDownloadStatusMessage = WM_APP + 9;
 constexpr UINT kOpenPopupInTabMessage = WM_APP + 10;
+constexpr UINT kDownloadsChangedMessage = WM_APP + 11;
 constexpr int kStatusBarHeight = 24;
 
 HWND g_back_button = nullptr;
@@ -58,6 +69,9 @@ HWND g_new_tab_button = nullptr;
 HWND g_close_tab_button = nullptr;
 HWND g_bookmark_button = nullptr;
 HWND g_history_button = nullptr;
+HWND g_downloads_button = nullptr;
+HWND g_downloads_window = nullptr;
+HWND g_downloads_list = nullptr;
 HWND g_find_bar = nullptr;
 HWND g_find_previous = nullptr;
 HWND g_find_next = nullptr;
@@ -174,6 +188,179 @@ void ResetZoom() {
   if (browser) browser->GetHost()->SetZoomLevel(0.0);
 }
 
+std::wstring FormatDownloadBytes(std::int64_t bytes) {
+  if (bytes < 0) return L"Unknown";
+  if (bytes < 1024) return std::to_wstring(bytes) + L" B";
+  if (bytes < 1024 * 1024)
+    return std::to_wstring(bytes / 1024) + L" KB";
+  if (bytes < 1024LL * 1024 * 1024)
+    return std::to_wstring(bytes / (1024 * 1024)) + L" MB";
+  return std::to_wstring(bytes / (1024LL * 1024 * 1024)) + L" GB";
+}
+
+std::wstring DescribeDownload(const BrowserDownloadInfo& item) {
+  std::wstring text = item.file_name.empty() ? item.url : item.file_name;
+  if (item.is_complete) text += L"  —  Complete";
+  else if (item.is_canceled) text += L"  —  Canceled";
+  else if (item.is_paused) text += L"  —  Paused";
+  else if (item.percent_complete >= 0)
+    text += L"  —  " + std::to_wstring(item.percent_complete) + L"%";
+  else text += L"  —  Downloading";
+  text += L"  (" + FormatDownloadBytes(item.received_bytes);
+  if (item.total_bytes > 0)
+    text += L" / " + FormatDownloadBytes(item.total_bytes);
+  text += L")";
+  return text;
+}
+
+void RefreshDownloadsWindow() {
+  if (!g_downloads_list || !IsWindow(g_downloads_list) || !g_handler) return;
+  int selected_id = -1;
+  const LRESULT selected = SendMessageW(g_downloads_list, LB_GETCURSEL, 0, 0);
+  if (selected != LB_ERR) {
+    const auto current = g_handler->GetDownloads();
+    if (static_cast<size_t>(selected) < current.size())
+      selected_id = current[static_cast<size_t>(selected)].identifier;
+  }
+
+  SendMessageW(g_downloads_list, LB_RESETCONTENT, 0, 0);
+  const auto downloads = g_handler->GetDownloads();
+  int restore_index = -1;
+  for (size_t i = 0; i < downloads.size(); ++i) {
+    const std::wstring row = DescribeDownload(downloads[i]);
+    SendMessageW(g_downloads_list, LB_ADDSTRING, 0,
+                 reinterpret_cast<LPARAM>(row.c_str()));
+    if (downloads[i].identifier == selected_id)
+      restore_index = static_cast<int>(i);
+  }
+  if (restore_index >= 0)
+    SendMessageW(g_downloads_list, LB_SETCURSEL, restore_index, 0);
+}
+
+bool GetSelectedDownload(BrowserDownloadInfo& result) {
+  if (!g_downloads_list || !g_handler) return false;
+  const LRESULT selected = SendMessageW(g_downloads_list, LB_GETCURSEL, 0, 0);
+  if (selected == LB_ERR) return false;
+  const auto downloads = g_handler->GetDownloads();
+  if (static_cast<size_t>(selected) >= downloads.size()) return false;
+  result = downloads[static_cast<size_t>(selected)];
+  return true;
+}
+
+LRESULT CALLBACK DownloadsWindowProc(HWND window, UINT message,
+                                      WPARAM wparam, LPARAM lparam) {
+  switch (message) {
+    case WM_CREATE: {
+      g_downloads_list = CreateWindowExW(
+          WS_EX_CLIENTEDGE, L"LISTBOX", nullptr,
+          WS_CHILD | WS_VISIBLE | WS_VSCROLL | LBS_NOTIFY | LBS_NOINTEGRALHEIGHT,
+          8, 8, 760, 320, window,
+          reinterpret_cast<HMENU>(static_cast<INT_PTR>(kDownloadsListId)),
+          GetModuleHandleW(nullptr), nullptr);
+      const struct ButtonSpec { int id; const wchar_t* label; int width; } buttons[] = {
+          {kPauseDownloadId, L"Pause", 64},
+          {kResumeDownloadId, L"Resume", 72},
+          {kCancelDownloadId, L"Cancel", 64},
+          {kOpenDownloadId, L"Open", 64},
+          {kShowDownloadFolderId, L"Show in folder", 112},
+          {kClearDownloadsId, L"Clear finished", 112}};
+      int x = 8;
+      for (const auto& spec : buttons) {
+        CreateWindowExW(0, L"BUTTON", spec.label,
+            WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+            x, 340, spec.width, 28, window,
+            reinterpret_cast<HMENU>(static_cast<INT_PTR>(spec.id)),
+            GetModuleHandleW(nullptr), nullptr);
+        x += spec.width + 6;
+      }
+      if (!g_downloads_list) return -1;
+      RefreshDownloadsWindow();
+      return 0;
+    }
+    case WM_SIZE: {
+      const int width = LOWORD(lparam);
+      const int height = HIWORD(lparam);
+      if (g_downloads_list)
+        MoveWindow(g_downloads_list, 8, 8, std::max(100, width - 16),
+                   std::max(80, height - 52), TRUE);
+      int x = 8;
+      const int y = std::max(60, height - 36);
+      const struct ButtonSpec { int id; int width; } buttons[] = {
+          {kPauseDownloadId, 64}, {kResumeDownloadId, 72},
+          {kCancelDownloadId, 64}, {kOpenDownloadId, 64},
+          {kShowDownloadFolderId, 112}, {kClearDownloadsId, 112}};
+      for (const auto& spec : buttons) {
+        HWND button = GetDlgItem(window, spec.id);
+        if (button) MoveWindow(button, x, y, spec.width, 28, TRUE);
+        x += spec.width + 6;
+      }
+      return 0;
+    }
+    case WM_COMMAND: {
+      if (LOWORD(wparam) == kDownloadsListId && HIWORD(wparam) == LBN_DBLCLK) {
+        BrowserDownloadInfo item;
+        if (GetSelectedDownload(item) && item.is_complete && !item.full_path.empty())
+          ShellExecuteW(nullptr, L"open", item.full_path.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+        return 0;
+      }
+      if (!g_handler) return 0;
+      BrowserDownloadInfo item;
+      if (LOWORD(wparam) == kPauseDownloadId && GetSelectedDownload(item))
+        g_handler->PauseDownload(item.identifier);
+      else if (LOWORD(wparam) == kResumeDownloadId && GetSelectedDownload(item))
+        g_handler->ResumeDownload(item.identifier);
+      else if (LOWORD(wparam) == kCancelDownloadId && GetSelectedDownload(item))
+        g_handler->CancelDownload(item.identifier);
+      else if (LOWORD(wparam) == kOpenDownloadId && GetSelectedDownload(item)) {
+        if (item.is_complete && !item.full_path.empty())
+          ShellExecuteW(nullptr, L"open", item.full_path.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+      } else if (LOWORD(wparam) == kShowDownloadFolderId && GetSelectedDownload(item)) {
+        if (!item.full_path.empty()) {
+          const std::wstring args = L"/select,\"" + item.full_path + L"\"";
+          ShellExecuteW(nullptr, L"open", L"explorer.exe", args.c_str(), nullptr, SW_SHOWNORMAL);
+        }
+      } else if (LOWORD(wparam) == kClearDownloadsId) {
+        g_handler->ClearFinishedDownloads();
+      }
+      return 0;
+    }
+    case WM_CLOSE:
+      ShowWindow(window, SW_HIDE);
+      return 0;
+    case WM_DESTROY:
+      g_downloads_window = nullptr;
+      g_downloads_list = nullptr;
+      return 0;
+  }
+  return DefWindowProcW(window, message, wparam, lparam);
+}
+
+void ShowDownloadsWindow(HWND owner) {
+  if (g_downloads_window && IsWindow(g_downloads_window)) {
+    ShowWindow(g_downloads_window, SW_SHOW);
+    SetForegroundWindow(g_downloads_window);
+    RefreshDownloadsWindow();
+    return;
+  }
+  WNDCLASSEXW window_class{};
+  window_class.cbSize = sizeof(window_class);
+  window_class.lpfnWndProc = DownloadsWindowProc;
+  window_class.hInstance = GetModuleHandleW(nullptr);
+  window_class.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+  window_class.hbrBackground = reinterpret_cast<HBRUSH>(COLOR_WINDOW + 1);
+  window_class.lpszClassName = kDownloadsWindowClass;
+  if (!RegisterClassExW(&window_class) &&
+      GetLastError() != ERROR_CLASS_ALREADY_EXISTS) return;
+  g_downloads_window = CreateWindowExW(
+      WS_EX_TOOLWINDOW, kDownloadsWindowClass, L"BrowserCtrl — Downloads",
+      WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, 820, 440,
+      owner, nullptr, GetModuleHandleW(nullptr), nullptr);
+  if (g_downloads_window) {
+    ShowWindow(g_downloads_window, SW_SHOW);
+    UpdateWindow(g_downloads_window);
+  }
+}
+
 void RefreshTabButtons(HWND window) {
   for (HWND button : g_tab_buttons) {
     if (button) DestroyWindow(button);
@@ -264,10 +451,11 @@ void ResizeControls(HWND window) {
   const int address_left = 226;
   if (g_address_bar) {
     MoveWindow(g_address_bar, address_left, kTabBarHeight + 8,
-               std::max(100, width - 446), 26, TRUE);
+               std::max(100, width - 540), 26, TRUE);
   }
-  if (g_bookmark_button) MoveWindow(g_bookmark_button, width - 212, kTabBarHeight + 8, 62, 26, TRUE);
-  if (g_history_button) MoveWindow(g_history_button, width - 146, kTabBarHeight + 8, 62, 26, TRUE);
+  if (g_bookmark_button) MoveWindow(g_bookmark_button, width - 306, kTabBarHeight + 8, 62, 26, TRUE);
+  if (g_history_button) MoveWindow(g_history_button, width - 240, kTabBarHeight + 8, 62, 26, TRUE);
+  if (g_downloads_button) MoveWindow(g_downloads_button, width - 174, kTabBarHeight + 8, 62, 26, TRUE);
   if (g_status_bar) MoveWindow(g_status_bar, 8, client.bottom - kStatusBarHeight, std::max(100, width - 16), 20, TRUE);
   if (g_go_button) MoveWindow(g_go_button, width - 78, kTabBarHeight + 8, 36, 26, TRUE);
   if (g_close_tab_button) MoveWindow(g_close_tab_button, width - 38, kTabBarHeight + 8, 30, 26, TRUE);
@@ -352,6 +540,11 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
           0, 42, 62, 26, window,
           reinterpret_cast<HMENU>(static_cast<INT_PTR>(kHistoryButtonId)),
           GetModuleHandleW(nullptr), nullptr);
+      g_downloads_button = CreateWindowExW(
+          0, L"BUTTON", L"Downloads", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+          0, 42, 62, 26, window,
+          reinterpret_cast<HMENU>(static_cast<INT_PTR>(kDownloadsButtonId)),
+          GetModuleHandleW(nullptr), nullptr);
       g_find_bar = CreateWindowExW(
           WS_EX_CLIENTEDGE, L"EDIT", L"",
           WS_CHILD | WS_VISIBLE | ES_LEFT | ES_AUTOHSCROLL,
@@ -384,13 +577,14 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
           reinterpret_cast<HMENU>(static_cast<INT_PTR>(kZoomInId)),
           GetModuleHandleW(nullptr), nullptr);
       g_close_tab_button = CreateWindowExW(
-          0, L"BUTTON", L"Close tab", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+          0, L"BUTTON", L"X", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
           792, 42, 32, 26, window,
           reinterpret_cast<HMENU>(static_cast<INT_PTR>(kCloseTabButtonId)),
           GetModuleHandleW(nullptr), nullptr);
       if (!g_new_tab_button || !g_back_button || !g_forward_button ||
           !g_reload_button || !g_address_bar || !g_go_button ||
           !g_close_tab_button || !g_bookmark_button || !g_history_button ||
+          !g_downloads_button ||
           !g_find_bar || !g_find_previous || !g_find_next || !g_zoom_out ||
           !g_zoom_reset || !g_zoom_in || !g_status_bar) return -1;
       SetWindowSubclass(g_address_bar, AddressBarSubclassProc, 1, 0);
@@ -448,6 +642,10 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
       }
       if (command == kHistoryButtonId) {
         ShowEntryMenu(window, false);
+        return 0;
+      }
+      if (command == kDownloadsButtonId) {
+        ShowDownloadsWindow(window);
         return 0;
       }
       if (command == kFindEditId && HIWORD(wparam) == EN_CHANGE) {
@@ -594,6 +792,9 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
       if (status && g_status_bar) SetWindowTextW(g_status_bar, status->c_str());
       return 0;
     }
+    case kDownloadsChangedMessage:
+      RefreshDownloadsWindow();
+      return 0;
     case kAllTabsClosedMessage:
       DestroyWindow(window);
       return 0;
