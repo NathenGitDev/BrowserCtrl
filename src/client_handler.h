@@ -2,10 +2,19 @@
 
 #include <windows.h>
 
+#include <vector>
+
 #include "include/cef_client.h"
 #include "include/cef_display_handler.h"
 #include "include/cef_life_span_handler.h"
 #include "include/cef_load_handler.h"
+
+struct BrowserTabInfo {
+  int identifier = -1;
+  std::wstring title;
+  std::wstring url;
+  bool is_loading = false;
+};
 
 class BrowserCtrlHandler final : public CefClient,
                                  public CefLifeSpanHandler,
@@ -15,6 +24,14 @@ class BrowserCtrlHandler final : public CefClient,
   BrowserCtrlHandler() = default;
 
   void SetMainWindow(HWND window);
+  bool CreateTab(const std::wstring& url);
+  void ActivateTab(int identifier);
+  void CloseTab(int identifier);
+  void CloseAllTabs();
+  CefRefPtr<CefBrowser> GetActiveBrowser() const;
+  std::vector<BrowserTabInfo> GetTabs() const;
+  bool IsClosing() const;
+
   CefRefPtr<CefLifeSpanHandler> GetLifeSpanHandler() override;
   CefRefPtr<CefDisplayHandler> GetDisplayHandler() override;
   CefRefPtr<CefLoadHandler> GetLoadHandler() override;
@@ -22,7 +39,6 @@ class BrowserCtrlHandler final : public CefClient,
   void OnAfterCreated(CefRefPtr<CefBrowser> browser) override;
   bool DoClose(CefRefPtr<CefBrowser> browser) override;
   void OnBeforeClose(CefRefPtr<CefBrowser> browser) override;
-
   void OnAddressChange(CefRefPtr<CefBrowser> browser,
                        CefRefPtr<CefFrame> frame,
                        const CefString& url) override;
@@ -33,13 +49,24 @@ class BrowserCtrlHandler final : public CefClient,
                             bool can_go_back,
                             bool can_go_forward) override;
 
-  CefRefPtr<CefBrowser> GetBrowser() const;
-  bool IsClosing() const;
-
  private:
+  struct Tab {
+    CefRefPtr<CefBrowser> browser;
+    std::wstring title;
+    std::wstring url;
+    bool is_loading = false;
+  };
+
+  Tab* FindTab(int identifier);
+  const Tab* FindTab(int identifier) const;
+  void ShowActiveBrowser();
+  void NotifyTabsChanged();
+  void NotifyActiveTabChanged();
+
   HWND main_window_ = nullptr;
-  CefRefPtr<CefBrowser> browser_;
-  bool is_closing_ = false;
+  std::vector<Tab> tabs_;
+  int active_identifier_ = -1;
+  bool closing_all_ = false;
 
   IMPLEMENT_REFCOUNTING(BrowserCtrlHandler);
 };
