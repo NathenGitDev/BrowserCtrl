@@ -3,9 +3,12 @@
 #include <windows.h>
 #include <shlobj.h>
 
+#include <algorithm>
+#include <cwchar>
 #include <filesystem>
 #include <string>
 #include <system_error>
+#include <utility>
 
 namespace BrowserCtrl::Extensions {
 namespace fs = std::filesystem;
@@ -17,6 +20,9 @@ bool HasManifest(const fs::path& directory) {
 }
 
 bool ContainsReparsePoint(const fs::path& root) {
+  const DWORD root_attributes = GetFileAttributesW(root.c_str());
+  if (root_attributes == INVALID_FILE_ATTRIBUTES ||
+      (root_attributes & FILE_ATTRIBUTE_REPARSE_POINT)) return true;
   std::error_code error;
   fs::recursive_directory_iterator it(
       root, fs::directory_options::skip_permission_denied, error);
@@ -78,13 +84,18 @@ bool ExtensionManager::DiscoverInstalled() {
     info.enabled = enabled;
     discovered_extensions_.push_back(std::move(info));
 
-    if (enabled) {
-      if (!load_extension_argument_.empty())
-        load_extension_argument_ += L",";
-      load_extension_argument_ += path.wstring();
-    }
   }
-  return !error;
+  if (error) return false;
+  std::sort(discovered_extensions_.begin(), discovered_extensions_.end(),
+      [](const ExtensionInfo& left, const ExtensionInfo& right) {
+        return _wcsicmp(left.name.c_str(), right.name.c_str()) < 0;
+      });
+  for (const auto& extension : discovered_extensions_) {
+    if (!extension.enabled) continue;
+    if (!load_extension_argument_.empty()) load_extension_argument_ += L",";
+    load_extension_argument_ += extension.directory;
+  }
+  return true;
 }
 
 bool ExtensionManager::InstallFromDirectory(
