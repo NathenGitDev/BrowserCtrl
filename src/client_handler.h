@@ -26,6 +26,7 @@ struct BrowserDownloadInfo {
   bool is_paused = false;
   bool is_complete = false;
   bool is_canceled = false;
+  bool is_private = false;
 };
 
 struct BrowserTabInfo {
