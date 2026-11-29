@@ -66,7 +66,8 @@ void BrowserCtrlHandler::ResizeBrowsers(int width, int height) {
 
 void BrowserCtrlHandler::CloseAllTabs() {
   if (tabs_.empty()) {
-    if (main_window_) PostMessageW(main_window_, WM_CLOSE, 0, 0);
+    closing_all_ = true;
+    if (main_window_) PostMessageW(main_window_, kAllTabsClosedMessage, 0, 0);
     return;
   }
   closing_all_ = true;
@@ -93,6 +94,16 @@ std::vector<BrowserTabInfo> BrowserCtrlHandler::GetTabs() const {
 
 bool BrowserCtrlHandler::IsClosing() const {
   return closing_all_;
+}
+
+bool BrowserCtrlHandler::HasOpenTabs() const {
+  return !tabs_.empty();
+}
+
+bool BrowserCtrlHandler::ConsumeCefCloseNotification() {
+  if (!suppress_next_main_close_) return false;
+  suppress_next_main_close_ = false;
+  return true;
 }
 
 BrowserCtrlHandler::Tab* BrowserCtrlHandler::FindTab(int identifier) {
@@ -159,6 +170,7 @@ void BrowserCtrlHandler::OnAfterCreated(CefRefPtr<CefBrowser> browser) {
 }
 
 bool BrowserCtrlHandler::DoClose(CefRefPtr<CefBrowser> browser) {
+  suppress_next_main_close_ = true;
   return false;
 }
 
