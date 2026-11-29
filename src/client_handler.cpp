@@ -492,7 +492,8 @@ void BrowserCtrlHandler::OnLoadingStateChange(CefRefPtr<CefBrowser> browser,
     const WPARAM state = (is_loading ? 1u : 0u) |
                          (can_go_back ? 2u : 0u) |
                          (can_go_forward ? 4u : 0u);
-    PostMessageW(main_window_, kNavigationStateMessage, state, 0);
+    PostMessageW(main_window_, kNavigationStateMessage, state,
+                 static_cast<LPARAM>(browser->GetIdentifier()));
   }
   NotifyTabsChanged();
 }
