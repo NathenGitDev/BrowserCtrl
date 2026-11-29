@@ -18,7 +18,8 @@ constexpr UINT kAllTabsClosedMessage = WM_APP + 7;
 constexpr UINT kBrowserShortcutMessage = WM_APP + 8;
 constexpr UINT kOpenPopupInTabMessage = WM_APP + 10;
 constexpr UINT kDownloadsChangedMessage = WM_APP + 11;
-constexpr int kToolbarHeight = 108;
+constexpr int kToolbarHeight = 110;
+constexpr size_t kMaximumDownloadRecords = 100;
 constexpr int kStatusBarHeight = 24;
 }
 
@@ -38,8 +39,12 @@ bool BrowserCtrlHandler::CreateTab(const std::wstring& url) {
               std::max(0, client.bottom - kToolbarHeight - kStatusBarHeight)));
 
   CefBrowserSettings settings;
-  return CefBrowserHost::CreateBrowser(
-      window_info, this, CefString(url), settings, nullptr, nullptr);
+  if (!CefBrowserHost::CreateBrowser(
+          window_info, this, CefString(url), settings, nullptr, nullptr)) {
+    return false;
+  }
+  ++pending_creations_;
+  return true;
 }
 
 void BrowserCtrlHandler::ActivateTab(int identifier) {
@@ -68,7 +73,7 @@ void BrowserCtrlHandler::ResizeBrowsers(int width, int height) {
 }
 
 void BrowserCtrlHandler::CloseAllTabs() {
-  if (tabs_.empty()) {
+  if (tabs_.empty() && pending_creations_ == 0) {
     closing_all_ = true;
     if (main_window_) PostMessageW(main_window_, kAllTabsClosedMessage, 0, 0);
     return;
@@ -100,7 +105,7 @@ bool BrowserCtrlHandler::IsClosing() const {
 }
 
 bool BrowserCtrlHandler::HasOpenTabs() const {
-  return !tabs_.empty();
+  return !tabs_.empty() || pending_creations_ > 0;
 }
 
 std::vector<BrowserDownloadInfo> BrowserCtrlHandler::GetDownloads() const {
@@ -273,6 +278,17 @@ void BrowserCtrlHandler::OnDownloadUpdated(
     record->callback = callback;
   }
 
+  // Keep the in-memory download list bounded without evicting active downloads.
+  while (downloads_.size() > kMaximumDownloadRecords) {
+    auto oldest_finished = std::find_if(
+        downloads_.begin(), downloads_.end(),
+        [](const DownloadRecord& item) {
+          return item.info.is_complete || item.info.is_canceled;
+        });
+    if (oldest_finished == downloads_.end()) break;
+    downloads_.erase(oldest_finished);
+  }
+
   NotifyDownloadsChanged();
 }
 
@@ -306,6 +322,9 @@ bool BrowserCtrlHandler::OnPreKeyEvent(CefRefPtr<CefBrowser> browser,
 }
 
 void BrowserCtrlHandler::OnAfterCreated(CefRefPtr<CefBrowser> browser) {
+  if (pending_creations_ > 0) --pending_creations_;
+  if (!browser) return;
+
   Tab tab;
   tab.browser = browser;
   tab.title = L"New Tab";
@@ -316,6 +335,10 @@ void BrowserCtrlHandler::OnAfterCreated(CefRefPtr<CefBrowser> browser) {
   ShowActiveBrowser();
   NotifyTabsChanged();
   NotifyActiveTabChanged();
+  if (closing_all_) {
+    browser->GetHost()->CloseBrowser(false);
+    return;
+  }
   if (main_window_) PostMessageW(main_window_, kBrowserCreatedMessage, 0, 0);
 }
 
@@ -338,7 +361,7 @@ void BrowserCtrlHandler::OnBeforeClose(CefRefPtr<CefBrowser> browser) {
   NotifyTabsChanged();
   NotifyActiveTabChanged();
 
-  if (tabs_.empty() && closing_all_ && main_window_) {
+  if (tabs_.empty() && pending_creations_ == 0 && closing_all_ && main_window_) {
     PostMessageW(main_window_, kAllTabsClosedMessage, 0, 0);
   }
 }
