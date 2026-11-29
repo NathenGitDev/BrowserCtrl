@@ -79,6 +79,14 @@ std::wstring ReadAddressBar() {
   return value;
 }
 
+std::wstring ReadFindBar() {
+  const int length = GetWindowTextLengthW(g_find_bar);
+  std::wstring value(static_cast<size_t>(length) + 1, L'\\0');
+  GetWindowTextW(g_find_bar, value.data(), length + 1);
+  value.resize(static_cast<size_t>(length));
+  return value;
+}
+
 bool HasUriScheme(const std::wstring& value) {
   const size_t colon = value.find(L':');
   const size_t delimiter = value.find_first_of(L"/?#");
