@@ -58,7 +58,7 @@ constexpr int kFindMenuId = 1021;
 constexpr int kAboutMenuId = 1022;
 constexpr int kBookmarkMenuBase = 4000;
 constexpr int kHistoryMenuBase = 5000;
-constexpr int kTabButtonBaseId = 2000;
+ 
 constexpr int kTabBarHeight = 34;
 constexpr int kToolbarHeight = 42;
 
@@ -104,7 +104,7 @@ BrowserStore* g_store = nullptr;
 BrowserCtrl::Extensions::ExtensionManager* g_extension_manager = nullptr;
 std::vector<BrowserEntry> g_menu_entries;
 std::vector<BrowserDownloadInfo> g_visible_downloads;
-std::vector<HWND> g_tab_buttons;
+HWND g_tab_control = nullptr;
 bool g_session_saved = false;
 BrowserCtrlHandler* g_handler = nullptr;
 
@@ -658,36 +658,30 @@ void ShowExtensionsWindow(HWND owner) {
 }
 
 void RefreshTabButtons(HWND window) {
-  for (HWND button : g_tab_buttons) {
-    if (button) DestroyWindow(button);
+  if (!g_tab_control || !IsWindow(g_tab_control)) return;
+  TabCtrl_DeleteAllItems(g_tab_control);
+  if (g_handler) {
+    const auto tabs = g_handler->GetTabs();
+    const auto active = g_handler->GetActiveBrowser();
+    const int active_id = active ? active->GetIdentifier() : -1;
+    int active_index = -1;
+    for (size_t i = 0; i < tabs.size(); ++i) {
+      std::wstring label;
+      if (tabs[i].is_private) label += L"Private · ";
+      if (tabs[i].is_loading) label += L"Loading · ";
+      label += tabs[i].title.empty() ? L"New Tab" : tabs[i].title;
+      if (label.size() > 48) label = label.substr(0, 45) + L"...";
+      TCITEMW item{};
+      item.mask = TCIF_TEXT;
+      item.pszText = label.data();
+      TabCtrl_InsertItem(g_tab_control, static_cast<int>(i), &item);
+      if (tabs[i].identifier == active_id) active_index = static_cast<int>(i);
+    }
+    if (active_index >= 0) TabCtrl_SetCurSel(g_tab_control, active_index);
   }
-  g_tab_buttons.clear();
-  if (!g_handler) return;
-
-  const auto tabs = g_handler->GetTabs();
-  auto active_browser = g_handler->GetActiveBrowser();
-  const int active_id = active_browser ? active_browser->GetIdentifier() : -1;
   RECT client{};
   GetClientRect(window, &client);
-  const int available = std::max(120, client.right - 48);
-  const int tab_width = tabs.empty()
-      ? 0 : std::max(100, std::min(220, available / static_cast<int>(tabs.size())));
-
-  for (size_t i = 0; i < tabs.size(); ++i) {
-    std::wstring label = tabs[i].identifier == active_id ? L"● " : L"";
-    if (tabs[i].is_loading) label += L"◌ ";
-    if (tabs[i].is_private) label += L"[Private] ";
-    label += tabs[i].title.empty() ? L"New Tab" : tabs[i].title;
-    if (label.size() > 24) label = label.substr(0, 21) + L"...";
-    HWND button = CreateWindowExW(
-        0, L"BUTTON", label.c_str(),
-        WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
-        static_cast<int>(i) * tab_width, 3, tab_width - 3, 28,
-        window,
-        reinterpret_cast<HMENU>(static_cast<INT_PTR>(kTabButtonBaseId + i)),
-        GetModuleHandleW(nullptr), nullptr);
-    g_tab_buttons.push_back(button);
-  }
+  MoveWindow(g_tab_control, 8, 3, std::max(80, client.right - 56), 30, TRUE);
   if (g_new_tab_button) {
     MoveWindow(g_new_tab_button, client.right - 42, 3, 36, 28, TRUE);
     ShowWindow(g_new_tab_button, SW_SHOW);
@@ -869,6 +863,10 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
                             WPARAM wparam, LPARAM lparam) {
   switch (message) {
     case WM_CREATE: {
+      g_tab_control = CreateWindowExW(
+          0, WC_TABCONTROLW, nullptr,
+          WS_CHILD | WS_VISIBLE | WS_TABSTOP | TCS_SINGLELINE | TCS_FOCUSONBUTTONDOWN,
+          8, 3, 1170, 30, window, nullptr, GetModuleHandleW(nullptr), nullptr);
       g_new_tab_button = CreateWindowExW(
           0, L"BUTTON", L"+", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
           0, 3, 36, 28, window,
@@ -964,7 +962,7 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
           792, 42, 32, 26, window,
           reinterpret_cast<HMENU>(static_cast<INT_PTR>(kCloseTabButtonId)),
           GetModuleHandleW(nullptr), nullptr);
-      if (!g_new_tab_button || !g_back_button || !g_forward_button ||
+      if (!g_tab_control || !g_new_tab_button || !g_back_button || !g_forward_button ||
           !g_reload_button || !g_address_bar || !g_go_button ||
           !g_close_tab_button || !g_bookmark_button || !g_history_button ||
           !g_downloads_button || !g_private_tab_button || !g_extensions_button ||
@@ -982,6 +980,18 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
       if (menu == g_history_menu) PopulateEntryMenu(menu, false);
       else if (menu == g_bookmarks_menu) PopulateEntryMenu(menu, true);
       return 0;
+    }
+    case WM_NOTIFY: {
+      const auto* header = reinterpret_cast<const NMHDR*>(lparam);
+      if (header && header->hwndFrom == g_tab_control &&
+          header->code == TCN_SELCHANGE && g_handler) {
+        const int selected = TabCtrl_GetCurSel(g_tab_control);
+        const auto tabs = g_handler->GetTabs();
+        if (selected >= 0 && static_cast<size_t>(selected) < tabs.size())
+          g_handler->ActivateTab(tabs[static_cast<size_t>(selected)].identifier);
+        return 0;
+      }
+      return DefWindowProcW(window, message, wparam, lparam);
     }
     case WM_COMMAND: {
       const int command = LOWORD(wparam);
@@ -1005,13 +1015,7 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
         return 0;
       }
       if (!g_handler) return 0;
-      if (command >= kTabButtonBaseId &&
-          command < kTabButtonBaseId + static_cast<int>(g_tab_buttons.size())) {
-        const auto tabs = g_handler->GetTabs();
-        const size_t index = static_cast<size_t>(command - kTabButtonBaseId);
-        if (index < tabs.size()) g_handler->ActivateTab(tabs[index].identifier);
-        return 0;
-      }
+      
       if (command == kNewTabButtonId) {
         g_handler->CreateTab(L"about:blank");
         return 0;
@@ -1255,7 +1259,7 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
 }  // namespace
 
 HWND CreateMainWindow(HINSTANCE instance) {
-  INITCOMMONCONTROLSEX controls{sizeof(controls), ICC_STANDARD_CLASSES | ICC_LISTVIEW_CLASSES};
+  INITCOMMONCONTROLSEX controls{sizeof(controls), ICC_STANDARD_CLASSES | ICC_LISTVIEW_CLASSES | ICC_TAB_CLASSES};
   InitCommonControlsEx(&controls);
 
   WNDCLASSEXW window_class{};
