@@ -89,7 +89,9 @@ void BrowserCtrlHandler::ActivateTab(int identifier) {
 void BrowserCtrlHandler::CloseTab(int identifier) {
   Tab* tab = FindTab(identifier);
   if (!tab || !tab->browser) return;
-  if (tabs_.size() == 1) {
+  // Closing the last currently-created tab must not cancel another tab
+  // whose asynchronous CEF creation is still pending.
+  if (tabs_.size() == 1 && pending_creations_ == 0) {
     closing_all_ = true;
   }
   tab->browser->GetHost()->CloseBrowser(false);
