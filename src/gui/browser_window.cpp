@@ -80,6 +80,7 @@ HWND g_zoom_in = nullptr;
 HWND g_status_bar = nullptr;
 BrowserStore* g_store = nullptr;
 std::vector<BrowserEntry> g_menu_entries;
+std::vector<BrowserDownloadInfo> g_visible_downloads;
 std::vector<HWND> g_tab_buttons;
 bool g_session_saved = false;
 BrowserCtrlHandler* g_handler = nullptr;
@@ -223,13 +224,33 @@ void RefreshDownloadsWindow() {
   }
 
   SendMessageW(g_downloads_list, LB_RESETCONTENT, 0, 0);
-  const auto downloads = g_handler->GetDownloads();
+  g_visible_downloads = g_handler->GetDownloads();
+  if (g_store) {
+    const auto saved = g_store->GetDownloads();
+    for (size_t i = 0; i < saved.size(); ++i) {
+      const auto& entry = saved[i];
+      const bool already_listed = std::any_of(
+          g_visible_downloads.begin(), g_visible_downloads.end(),
+          [&entry](const BrowserDownloadInfo& item) {
+            return item.full_path == entry.full_path && item.url == entry.url;
+          });
+      if (already_listed) continue;
+      BrowserDownloadInfo item;
+      item.identifier = -static_cast<int>(i) - 1;
+      item.file_name = entry.file_name;
+      item.full_path = entry.full_path;
+      item.url = entry.url;
+      item.is_complete = true;
+      item.percent_complete = 100;
+      g_visible_downloads.push_back(std::move(item));
+    }
+  }
   int restore_index = -1;
-  for (size_t i = 0; i < downloads.size(); ++i) {
-    const std::wstring row = DescribeDownload(downloads[i]);
+  for (size_t i = 0; i < g_visible_downloads.size(); ++i) {
+    const std::wstring row = DescribeDownload(g_visible_downloads[i]);
     SendMessageW(g_downloads_list, LB_ADDSTRING, 0,
                  reinterpret_cast<LPARAM>(row.c_str()));
-    if (downloads[i].identifier == selected_id)
+    if (g_visible_downloads[i].identifier == selected_id)
       restore_index = static_cast<int>(i);
   }
   if (restore_index >= 0)
@@ -240,9 +261,8 @@ bool GetSelectedDownload(BrowserDownloadInfo& result) {
   if (!g_downloads_list || !g_handler) return false;
   const LRESULT selected = SendMessageW(g_downloads_list, LB_GETCURSEL, 0, 0);
   if (selected == LB_ERR) return false;
-  const auto downloads = g_handler->GetDownloads();
-  if (static_cast<size_t>(selected) >= downloads.size()) return false;
-  result = downloads[static_cast<size_t>(selected)];
+  if (static_cast<size_t>(selected) >= g_visible_downloads.size()) return false;
+  result = g_visible_downloads[static_cast<size_t>(selected)];
   return true;
 }
 
@@ -320,6 +340,7 @@ LRESULT CALLBACK DownloadsWindowProc(HWND window, UINT message,
         }
       } else if (LOWORD(wparam) == kClearDownloadsId) {
         g_handler->ClearFinishedDownloads();
+        if (g_store) g_store->ClearDownloads();
       }
       return 0;
     }
@@ -790,6 +811,13 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
       return 0;
     }
     case kDownloadsChangedMessage:
+      if (g_handler && g_store) {
+        for (const auto& item : g_handler->GetDownloads()) {
+          if (item.is_complete && !item.full_path.empty()) {
+            g_store->AddDownload({item.file_name, item.full_path, item.url});
+          }
+        }
+      }
       RefreshDownloadsWindow();
       return 0;
     case kAllTabsClosedMessage:
