@@ -103,6 +103,14 @@ std::string ToUtf8(const std::wstring& value) {
   return CefString(value).ToString();
 }
 
+bool ShouldSearch(const std::wstring& address) {
+  if (HasUriScheme(address)) return false;
+  if (address.find_first_of(L\" \\t\\r\\n\") != std::wstring::npos) return true;
+  if (address.rfind(L\"localhost\", 0) == 0) return false;
+  if (address.find_first_of(L\".:/?#[]\") == std::wstring::npos) return true;
+  return false;
+}
+
 void NavigateToAddress() {
   if (!g_handler) return;
   auto browser = g_handler->GetActiveBrowser();
@@ -207,19 +215,15 @@ void ResizeControls(HWND window) {
   if (g_forward_button) MoveWindow(g_forward_button, 76, kTabBarHeight + 8, 70, 26, TRUE);
   if (g_reload_button) MoveWindow(g_reload_button, 150, kTabBarHeight + 8, 70, 26, TRUE);
   const int address_left = 226;
-  const int address_width = width - address_left - 126;
   if (g_address_bar) {
     MoveWindow(g_address_bar, address_left, kTabBarHeight + 8,
-               std::max(100, address_width), 26, TRUE);
+               std::max(100, width - 446), 26, TRUE);
   }
-  if (g_go_button) MoveWindow(g_go_button, width - 92, kTabBarHeight + 8, 48, 26, TRUE);
-  if (g_close_tab_button) MoveWindow(g_close_tab_button, width - 40, kTabBarHeight + 8, 32, 26, TRUE);
   if (g_bookmark_button) MoveWindow(g_bookmark_button, width - 212, kTabBarHeight + 8, 62, 26, TRUE);
   if (g_history_button) MoveWindow(g_history_button, width - 146, kTabBarHeight + 8, 62, 26, TRUE);
   if (g_status_bar) MoveWindow(g_status_bar, 8, client.bottom - kStatusBarHeight, std::max(100, width - 16), 20, TRUE);
   if (g_go_button) MoveWindow(g_go_button, width - 78, kTabBarHeight + 8, 36, 26, TRUE);
   if (g_close_tab_button) MoveWindow(g_close_tab_button, width - 38, kTabBarHeight + 8, 30, 26, TRUE);
-  if (g_address_bar) MoveWindow(g_address_bar, 226, kTabBarHeight + 8, std::max(100, width - 446), 26, TRUE);
   if (g_new_tab_button) MoveWindow(g_new_tab_button, width - 42, 3, 36, 28, TRUE);
 
   if (g_handler) {
