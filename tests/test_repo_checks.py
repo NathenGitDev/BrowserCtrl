@@ -11,18 +11,24 @@ import check_repo
 
 
 class RepositoryCheckTests(unittest.TestCase):
-    def test_python_syntax_check_accepts_valid_file(self):
+    def test_python_syntax_check_rejects_invalid_file(self):
         with tempfile.TemporaryDirectory() as directory:
-            path = Path(directory) / "valid.py"
-            path.write_text("value = 42\n", encoding="utf-8")
-            self.assertEqual(compile(path.read_text(), str(path), "exec").co_code[:1], b"\x97")
+            root = Path(directory)
+            (root / "broken.py").write_text("def broken(:\n", encoding="utf-8")
+            self.assertEqual(len(check_repo.check_python_syntax(root)), 1)
 
     def test_conflict_marker_check_detects_markers(self):
         with tempfile.TemporaryDirectory() as directory:
-            path = Path(directory) / "conflict.cpp"
-            path.write_text("<<<<<<< branch-a\nint value;\n", encoding="utf-8")
-            self.assertTrue(any(line.startswith(check_repo.CONFLICT_MARKERS)
-                                for line in path.read_text().splitlines()))
+            root = Path(directory)
+            (root / "conflict.cpp").write_text(
+                "<<<<<<< branch-a\nint value;\n", encoding="utf-8")
+            self.assertEqual(len(check_repo.check_conflict_markers(root)), 1)
+
+    def test_conflict_marker_check_accepts_clean_file(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "clean.cpp").write_text("int value = 1;\n", encoding="utf-8")
+            self.assertEqual(check_repo.check_conflict_markers(root), [])
 
     def test_cmake_source_list_is_present(self):
         self.assertEqual(check_repo.check_cmake_configuration(), [])
