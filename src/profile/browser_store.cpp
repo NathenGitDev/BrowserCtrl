@@ -138,3 +138,54 @@ void BrowserStore::SaveSession(const std::vector<BrowserEntry>& tabs) {
 std::vector<BrowserEntry> BrowserStore::GetSession() const {
   return ReadEntries(L"Session", 50);
 }
+
+void BrowserStore::AddDownload(const BrowserDownloadEntry& download) {
+  if (profile_path_.empty() || download.full_path.empty()) return;
+  auto entries = GetDownloads(100);
+  auto existing = std::find_if(entries.begin(), entries.end(),
+      [&download](const BrowserDownloadEntry& item) {
+        return item.full_path == download.full_path && item.url == download.url;
+      });
+  if (existing != entries.end()) entries.erase(existing);
+  entries.insert(entries.begin(), download);
+  if (entries.size() > 100) entries.resize(100);
+
+  WritePrivateProfileStringW(L"Downloads", L"count",
+      std::to_wstring(entries.size()).c_str(), profile_path_.c_str());
+  for (size_t i = 0; i < entries.size(); ++i) {
+    const std::wstring prefix = L"entry" + std::to_wstring(i);
+    const std::wstring name_key = prefix + L"_name";
+    const std::wstring path_key = prefix + L"_path";
+    const std::wstring url_key = prefix + L"_url";
+    WritePrivateProfileStringW(L"Downloads", name_key.c_str(),
+        entries[i].file_name.c_str(), profile_path_.c_str());
+    WritePrivateProfileStringW(L"Downloads", path_key.c_str(),
+        entries[i].full_path.c_str(), profile_path_.c_str());
+    WritePrivateProfileStringW(L"Downloads", url_key.c_str(),
+        entries[i].url.c_str(), profile_path_.c_str());
+  }
+}
+
+std::vector<BrowserDownloadEntry> BrowserStore::GetDownloads(int limit) const {
+  std::vector<BrowserDownloadEntry> entries;
+  if (profile_path_.empty() || limit <= 0) return entries;
+  const int count = std::clamp(
+      static_cast<int>(GetPrivateProfileIntW(L"Downloads", L"count", 0,
+                                               profile_path_.c_str())),
+      0, std::min(limit, 100));
+  entries.reserve(count);
+  for (int i = 0; i < count; ++i) {
+    const std::wstring prefix = L"entry" + std::to_wstring(i);
+    BrowserDownloadEntry entry;
+    entry.file_name = ReadString(profile_path_, L"Downloads", prefix + L"_name");
+    entry.full_path = ReadString(profile_path_, L"Downloads", prefix + L"_path");
+    entry.url = ReadString(profile_path_, L"Downloads", prefix + L"_url");
+    if (!entry.full_path.empty()) entries.push_back(std::move(entry));
+  }
+  return entries;
+}
+
+void BrowserStore::ClearDownloads() {
+  if (profile_path_.empty()) return;
+  WritePrivateProfileStringW(L"Downloads", L"count", L"0", profile_path_.c_str());
+}
