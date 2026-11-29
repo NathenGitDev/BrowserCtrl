@@ -12,6 +12,7 @@
 #include "include/cef_parser.h"
 #include "client_handler.h"
 #include "profile/browser_store.h"
+#include "engine/browser_layout.h"
 
 namespace BrowserCtrl::GUI {
 namespace {
@@ -27,6 +28,7 @@ constexpr int kCloseTabButtonId = 1007;
 constexpr int kBookmarkButtonId = 1008;
 constexpr int kHistoryButtonId = 1009;
 constexpr int kDownloadsButtonId = 1016;
+constexpr int kPrivateTabButtonId = 1017;
 constexpr int kFindEditId = 1010;
 constexpr int kFindPreviousId = 1011;
 constexpr int kFindNextId = 1012;
@@ -46,7 +48,6 @@ constexpr int kHistoryMenuBase = 5000;
 constexpr int kTabButtonBaseId = 2000;
 constexpr int kTabBarHeight = 34;
 constexpr int kToolbarHeight = 42;
-constexpr int kBrowserTop = kTabBarHeight + kToolbarHeight + 32;
 
 constexpr UINT kAddressChangedMessage = WM_APP + 1;
 constexpr UINT kTitleChangedMessage = WM_APP + 2;
@@ -70,6 +71,7 @@ HWND g_close_tab_button = nullptr;
 HWND g_bookmark_button = nullptr;
 HWND g_history_button = nullptr;
 HWND g_downloads_button = nullptr;
+HWND g_private_tab_button = nullptr;
 HWND g_downloads_window = nullptr;
 HWND g_downloads_list = nullptr;
 HWND g_find_bar = nullptr;
@@ -455,6 +457,7 @@ void SaveCurrentSession() {
   if (!g_store || !g_handler) return;
   std::vector<BrowserEntry> entries;
   for (const auto& tab : g_handler->GetTabs()) {
+    if (tab.is_private) continue;
     entries.push_back({tab.title, tab.url});
   }
   g_store->SaveSession(entries);
@@ -481,8 +484,9 @@ void ResizeControls(HWND window) {
   const int address_left = 226;
   if (g_address_bar) {
     MoveWindow(g_address_bar, address_left, kTabBarHeight + 8,
-               std::max(100, width - 560), 26, TRUE);
+               std::max(100, width - 644), 26, TRUE);
   }
+  if (g_private_tab_button) MoveWindow(g_private_tab_button, width - 410, kTabBarHeight + 8, 76, 26, TRUE);
   if (g_bookmark_button) MoveWindow(g_bookmark_button, width - 326, kTabBarHeight + 8, 62, 26, TRUE);
   if (g_history_button) MoveWindow(g_history_button, width - 260, kTabBarHeight + 8, 62, 26, TRUE);
   if (g_downloads_button) MoveWindow(g_downloads_button, width - 184, kTabBarHeight + 8, 74, 26, TRUE);
@@ -499,8 +503,9 @@ void ResizeControls(HWND window) {
   if (g_zoom_in) MoveWindow(g_zoom_in, width - 34, find_y, 30, 24, TRUE);
 
   if (g_handler) {
-    g_handler->ResizeBrowsers(client.right,
-                              std::max(0, client.bottom - kBrowserTop - kStatusBarHeight));
+    const RECT browser_bounds = BrowserCtrl::Engine::GetBrowserContentBounds(client);
+    g_handler->ResizeBrowsers(browser_bounds.right - browser_bounds.left,
+                              browser_bounds.bottom - browser_bounds.top);
   }
   RefreshTabButtons(window);
 }
@@ -575,6 +580,11 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
           0, 42, 62, 26, window,
           reinterpret_cast<HMENU>(static_cast<INT_PTR>(kDownloadsButtonId)),
           GetModuleHandleW(nullptr), nullptr);
+      g_private_tab_button = CreateWindowExW(
+          0, L"BUTTON", L"Private", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+          0, 42, 76, 26, window,
+          reinterpret_cast<HMENU>(static_cast<INT_PTR>(kPrivateTabButtonId)),
+          GetModuleHandleW(nullptr), nullptr);
       g_find_bar = CreateWindowExW(
           WS_EX_CLIENTEDGE, L"EDIT", L"",
           WS_CHILD | WS_VISIBLE | ES_LEFT | ES_AUTOHSCROLL,
@@ -614,7 +624,7 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
       if (!g_new_tab_button || !g_back_button || !g_forward_button ||
           !g_reload_button || !g_address_bar || !g_go_button ||
           !g_close_tab_button || !g_bookmark_button || !g_history_button ||
-          !g_downloads_button ||
+          !g_downloads_button || !g_private_tab_button ||
           !g_find_bar || !g_find_previous || !g_find_next || !g_zoom_out ||
           !g_zoom_reset || !g_zoom_in || !g_status_bar) return -1;
       SetWindowSubclass(g_address_bar, AddressBarSubclassProc, 1, 0);
@@ -635,6 +645,10 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
       }
       if (command == kNewTabButtonId) {
         g_handler->CreateTab(L"about:blank");
+        return 0;
+      }
+      if (command == kPrivateTabButtonId) {
+        g_handler->CreateTab(L"about:blank", true);
         return 0;
       }
       if (command == kCloseTabButtonId) {
@@ -714,7 +728,7 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
         auto active = g_handler->GetActiveBrowser();
         if (!active || active->GetIdentifier() != source_id) return 0;
         if (g_address_bar) SetWindowTextW(g_address_bar, address->c_str());
-        if (g_store) {
+        if (g_store && !g_handler->IsPrivateTab(source_id)) {
           std::wstring title;
           for (const auto& tab : g_handler->GetTabs())
             if (tab.identifier == source_id) title = tab.title;
@@ -729,7 +743,7 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
         const int source_id = static_cast<int>(wparam);
         auto active = g_handler->GetActiveBrowser();
         if (!active || active->GetIdentifier() != source_id) return 0;
-        if (g_store)
+        if (g_store && !g_handler->IsPrivateTab(source_id))
           g_store->AddHistory(active->GetMainFrame()->GetURL().ToWString(), *title);
         const std::wstring caption =
             title->empty() ? L"BrowserCtrl" : *title + L" - BrowserCtrl";
@@ -787,6 +801,8 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
         ResetZoom();
       } else if (action == 23) {
         ShowDownloadsWindow(window);
+      } else if (action == 24) {
+        g_handler->CreateTab(L"about:blank", true);
       } else if (action == 2) {
         g_handler->CreateTab(L"about:blank");
       } else if (action == 3) {
@@ -818,14 +834,18 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
       return 0;
     }
     case kOpenPopupInTabMessage: {
-      std::unique_ptr<std::wstring> url(reinterpret_cast<std::wstring*>(lparam));
-      if (url && g_handler) g_handler->CreateTab(*url);
+      std::unique_ptr<BrowserPopupRequest> request(
+          reinterpret_cast<BrowserPopupRequest*>(lparam));
+      if (request && g_handler) {
+        g_handler->CreateTab(request->url, request->request_context,
+                             request->is_private);
+      }
       return 0;
     }
     case kDownloadsChangedMessage:
       if (g_handler && g_store) {
         for (const auto& item : g_handler->GetDownloads()) {
-          if (item.is_complete && !item.full_path.empty()) {
+          if (!item.is_private && item.is_complete && !item.full_path.empty()) {
             g_store->AddDownload({item.file_name, item.full_path, item.url});
           }
         }
