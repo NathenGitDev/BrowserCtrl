@@ -312,9 +312,8 @@ void BrowserCtrlHandler::OnDownloadUpdated(
   // continue after its originating tab has been removed from tabs_. Inspect
   // the browser's request context as well as the live tab list so a late
   // callback cannot reclassify private activity as a normal download.
-  const auto request_context = browser
-      ? browser->GetHost()->GetRequestContext()
-      : nullptr;
+  CefRefPtr<CefRequestContext> request_context;
+  if (browser) request_context = browser->GetHost()->GetRequestContext();
   const bool private_request_context = request_context &&
       !request_context->IsGlobal() && request_context->GetCachePath().empty();
   record->info.is_private = record->info.is_private ||
