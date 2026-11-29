@@ -95,6 +95,8 @@ def check_browser_lifecycle_guards(root=ROOT):
         errors.append("shutdown completion must be one-shot and account for pending creations")
     if "MaybeNotifyAllTabsClosed();" not in source:
         errors.append("browser close and failed creation paths must complete shutdown")
+    if "tabs_.size() == 1 && pending_creations_ == 0" not in source:
+        errors.append("closing the last live tab must not discard pending tab creations")
     return errors
 
 
