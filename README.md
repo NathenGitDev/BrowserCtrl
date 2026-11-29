@@ -11,6 +11,7 @@ BrowserCtrl is an experimental native Windows browser built with **C++ and Chrom
 - Back, forward, reload, and stop controls
 - Address bar synchronization with the active page
 - Window title synchronization with the page title
+- Dedicated GUI module under src/gui for the browser window, toolbar, address bar, and interface event handling
 - CMake configuration with CEF runtime/resource staging
 
 ## Requirements
@@ -35,10 +36,8 @@ The CEF root should contain CMakeLists.txt, include, libcef_dll, Debug, Release,
 
 Run these commands from a Visual Studio Developer PowerShell or another terminal where the Visual Studio C++ build tools are available:
 
-```powershell
-cmake -S . -B build -A x64 -DCEF_ROOT="C:/dev/cef"
-cmake --build build --config Release
-```
+    cmake -S . -B build -A x64 -DCEF_ROOT="C:/dev/cef"
+    cmake --build build --config Release
 
 The CMake post-build step copies the selected CEF configuration and the shared Resources directory beside BrowserCtrl.exe.
 
@@ -50,15 +49,16 @@ CEF and Chromium have their own license and notice requirements. Review the lice
 
 ## Project layout
 
-```
-BrowserCtrl/
-├── CMakeLists.txt
-├── README.md
-├── .gitignore
-└── src/
-    ├── main.cpp
-    ├── client_app.h
-    ├── client_app.cpp
-    ├── client_handler.h
-    └── client_handler.cpp
-```
+    BrowserCtrl/
+    ├── CMakeLists.txt
+    ├── README.md
+    ├── .gitignore
+    └── src/
+        ├── main.cpp
+        ├── client_app.h
+        ├── client_app.cpp
+        ├── client_handler.h
+        ├── client_handler.cpp
+        └── gui/
+            ├── browser_window.h
+            └── browser_window.cpp
