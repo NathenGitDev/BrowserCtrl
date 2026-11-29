@@ -4,6 +4,7 @@
 #include "include/cef_download_handler.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <utility>
 
 namespace {
@@ -17,6 +18,7 @@ constexpr UINT kAllTabsClosedMessage = WM_APP + 7;
 constexpr UINT kBrowserShortcutMessage = WM_APP + 8;
 constexpr UINT kDownloadStatusMessage = WM_APP + 9;
 constexpr UINT kOpenPopupInTabMessage = WM_APP + 10;
+constexpr UINT kDownloadsChangedMessage = WM_APP + 11;
 constexpr int kToolbarHeight = 108;
 }
 
@@ -108,6 +110,58 @@ bool BrowserCtrlHandler::ConsumeCefCloseNotification() {
   return true;
 }
 
+std::vector<BrowserDownloadInfo> BrowserCtrlHandler::GetDownloads() const {
+  std::vector<BrowserDownloadInfo> result;
+  result.reserve(downloads_.size());
+  for (const auto& download : downloads_) result.push_back(download.info);
+  return result;
+}
+
+BrowserCtrlHandler::DownloadRecord* BrowserCtrlHandler::FindDownload(
+    int identifier) {
+  auto it = std::find_if(downloads_.begin(), downloads_.end(),
+      [identifier](const DownloadRecord& item) {
+        return item.info.identifier == identifier;
+      });
+  return it == downloads_.end() ? nullptr : &*it;
+}
+
+void BrowserCtrlHandler::PauseDownload(int identifier) {
+  DownloadRecord* item = FindDownload(identifier);
+  if (item && item->callback && !item->info.is_paused &&
+      !item->info.is_complete && !item->info.is_canceled) {
+    item->callback->Pause();
+  }
+}
+
+void BrowserCtrlHandler::ResumeDownload(int identifier) {
+  DownloadRecord* item = FindDownload(identifier);
+  if (item && item->callback && item->info.is_paused &&
+      !item->info.is_complete && !item->info.is_canceled) {
+    item->callback->Resume();
+  }
+}
+
+void BrowserCtrlHandler::CancelDownload(int identifier) {
+  DownloadRecord* item = FindDownload(identifier);
+  if (item && item->callback && !item->info.is_complete &&
+      !item->info.is_canceled) {
+    item->callback->Cancel();
+  }
+}
+
+void BrowserCtrlHandler::ClearFinishedDownloads() {
+  downloads_.erase(std::remove_if(downloads_.begin(), downloads_.end(),
+      [](const DownloadRecord& item) {
+        return item.info.is_complete || item.info.is_canceled;
+      }), downloads_.end());
+  NotifyDownloadsChanged();
+}
+
+void BrowserCtrlHandler::NotifyDownloadsChanged() {
+  if (main_window_) PostMessageW(main_window_, kDownloadsChangedMessage, 0, 0);
+}
+
 BrowserCtrlHandler::Tab* BrowserCtrlHandler::FindTab(int identifier) {
   auto it = std::find_if(tabs_.begin(), tabs_.end(),
       [identifier](const Tab& tab) {
@@ -181,6 +235,12 @@ bool BrowserCtrlHandler::OnBeforePopup(
   return true;
 }
 
+bool BrowserCtrlHandler::CanDownload(
+    CefRefPtr<CefBrowser> browser, const CefString& url,
+    const CefString& request_method) {
+  return true;
+}
+
 bool BrowserCtrlHandler::OnBeforeDownload(
     CefRefPtr<CefBrowser> browser, CefRefPtr<CefDownloadItem> download_item,
     const CefString& suggested_name,
@@ -193,14 +253,34 @@ bool BrowserCtrlHandler::OnBeforeDownload(
 void BrowserCtrlHandler::OnDownloadUpdated(
     CefRefPtr<CefBrowser> browser, CefRefPtr<CefDownloadItem> download_item,
     CefRefPtr<CefDownloadItemCallback> callback) {
-  if (!main_window_ || !download_item) return;
-  std::wstring status = L"Download: " + download_item->GetSuggestedFileName().ToWString();
-  if (download_item->IsComplete()) status = L"Downloaded: " + download_item->GetSuggestedFileName().ToWString();
-  else if (download_item->IsCanceled()) status = L"Download canceled: " + download_item->GetSuggestedFileName().ToWString();
-  else status += L" (" + std::to_wstring(download_item->GetPercentComplete()) + L"%)";
-  auto* value = new std::wstring(std::move(status));
-  if (!PostMessageW(main_window_, kDownloadStatusMessage, 0,
-                    reinterpret_cast<LPARAM>(value))) delete value;
+  if (!download_item) return;
+
+  const int identifier = download_item->GetId();
+  DownloadRecord* record = FindDownload(identifier);
+  if (!record) {
+    downloads_.push_back({});
+    record = &downloads_.back();
+    record->info.identifier = identifier;
+  }
+
+  record->info.file_name = download_item->GetSuggestedFileName().ToWString();
+  record->info.full_path = download_item->GetFullPath().ToWString();
+  record->info.url = download_item->GetURL().ToWString();
+  record->info.received_bytes = download_item->GetReceivedBytes();
+  record->info.total_bytes = download_item->GetTotalBytes();
+  record->info.percent_complete = download_item->GetPercentComplete();
+  record->info.is_paused = download_item->IsPaused();
+  record->info.is_complete = download_item->IsComplete();
+  record->info.is_canceled = download_item->IsCanceled();
+
+  if (record->info.is_complete || record->info.is_canceled) {
+    record->callback = nullptr;
+  } else if (callback) {
+    // CEF supports retaining this callback for asynchronous download controls.
+    record->callback = callback;
+  }
+
+  NotifyDownloadsChanged();
 }
 
 bool BrowserCtrlHandler::OnPreKeyEvent(CefRefPtr<CefBrowser> browser,
