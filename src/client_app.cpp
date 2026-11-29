@@ -1,5 +1,7 @@
 #include "client_app.h"
 
+#include <utility>
+
 BrowserCtrlApp::BrowserCtrlApp(std::wstring extension_paths)
     : extension_paths_(std::move(extension_paths)) {}
 
