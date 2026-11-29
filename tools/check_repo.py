@@ -91,6 +91,10 @@ def check_browser_lifecycle_guards(root=ROOT):
         errors.append("browser handler must expose private-tab state")
     if "pending_private_creations_" not in header or "private_context_" not in header:
         errors.append("private context lifetime must be tracked across tab creation and closure")
+    if "MaybeNotifyAllTabsClosed" not in header or "close_notification_posted_" not in header:
+        errors.append("shutdown completion must be one-shot and account for pending creations")
+    if "MaybeNotifyAllTabsClosed();" not in source:
+        errors.append("browser close and failed creation paths must complete shutdown")
     return errors
 
 
@@ -116,6 +120,12 @@ def check_feature_modules(root=ROOT):
         errors.append("private browsing must create an in-memory CEF request context")
     if "manifest.json" not in extensions or "GetLoadExtensionArgument" not in extensions:
         errors.append("extension manager must discover unpacked extensions")
+    for required in ("InstallFromDirectory", "SetEnabled", "Remove",
+                     ".browserctrl-disabled", "RemovedExtensions"):
+        if required not in extensions:
+            errors.append(f"extension manager is missing management behavior: {required}")
+    if "ShowExtensionsWindow" not in gui or "kExtensionsButtonId" not in gui:
+        errors.append("browser UI must expose the extension manager")
     app = (root / "src/client_app.cpp").read_text(encoding="utf-8")
     main = (root / "src/main.cpp").read_text(encoding="utf-8")
     handler_source = (root / "src/client_handler.cpp").read_text(encoding="utf-8")
