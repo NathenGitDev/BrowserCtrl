@@ -24,12 +24,18 @@ constexpr int kNewTabButtonId = 1006;
 constexpr int kCloseTabButtonId = 1007;
 constexpr int kBookmarkButtonId = 1008;
 constexpr int kHistoryButtonId = 1009;
+constexpr int kFindEditId = 1010;
+constexpr int kFindPreviousId = 1011;
+constexpr int kFindNextId = 1012;
+constexpr int kZoomOutId = 1013;
+constexpr int kZoomResetId = 1014;
+constexpr int kZoomInId = 1015;
 constexpr int kBookmarkMenuBase = 4000;
 constexpr int kHistoryMenuBase = 5000;
 constexpr int kTabButtonBaseId = 2000;
 constexpr int kTabBarHeight = 34;
 constexpr int kToolbarHeight = 42;
-constexpr int kBrowserTop = kTabBarHeight + kToolbarHeight;
+constexpr int kBrowserTop = kTabBarHeight + kToolbarHeight + 32;
 
 constexpr UINT kAddressChangedMessage = WM_APP + 1;
 constexpr UINT kTitleChangedMessage = WM_APP + 2;
@@ -52,6 +58,12 @@ HWND g_new_tab_button = nullptr;
 HWND g_close_tab_button = nullptr;
 HWND g_bookmark_button = nullptr;
 HWND g_history_button = nullptr;
+HWND g_find_bar = nullptr;
+HWND g_find_previous = nullptr;
+HWND g_find_next = nullptr;
+HWND g_zoom_out = nullptr;
+HWND g_zoom_reset = nullptr;
+HWND g_zoom_in = nullptr;
 HWND g_status_bar = nullptr;
 BrowserStore* g_store = nullptr;
 std::vector<BrowserEntry> g_menu_entries;
@@ -129,6 +141,29 @@ void NavigateToAddress() {
     address = L"https://" + address;
   }
   browser->GetMainFrame()->LoadURL(ToUtf8(address));
+}
+
+void FindInPage(bool forward, bool find_next) {
+  auto browser = g_handler ? g_handler->GetActiveBrowser() : nullptr;
+  if (!browser || !g_find_bar) return;
+  const std::wstring query = ReadFindBar();
+  if (query.empty()) {
+    browser->StopFinding(true);
+    return;
+  }
+  browser->Find(1, ToUtf8(query), forward, false, find_next);
+}
+
+void ChangeZoom(double delta) {
+  auto browser = g_handler ? g_handler->GetActiveBrowser() : nullptr;
+  if (!browser) return;
+  const double current = browser->GetHost()->GetZoomLevel();
+  browser->GetHost()->SetZoomLevel(std::clamp(current + delta, -5.0, 5.0));
+}
+
+void ResetZoom() {
+  auto browser = g_handler ? g_handler->GetActiveBrowser() : nullptr;
+  if (browser) browser->GetHost()->SetZoomLevel(0.0);
 }
 
 void RefreshTabButtons(HWND window) {
@@ -229,6 +264,13 @@ void ResizeControls(HWND window) {
   if (g_go_button) MoveWindow(g_go_button, width - 78, kTabBarHeight + 8, 36, 26, TRUE);
   if (g_close_tab_button) MoveWindow(g_close_tab_button, width - 38, kTabBarHeight + 8, 30, 26, TRUE);
   if (g_new_tab_button) MoveWindow(g_new_tab_button, width - 42, 3, 36, 28, TRUE);
+  const int find_y = kTabBarHeight + kToolbarHeight + 4;
+  if (g_find_bar) MoveWindow(g_find_bar, 8, find_y, std::max(120, width - 260), 24, TRUE);
+  if (g_find_previous) MoveWindow(g_find_previous, width - 244, find_y, 56, 24, TRUE);
+  if (g_find_next) MoveWindow(g_find_next, width - 184, find_y, 56, 24, TRUE);
+  if (g_zoom_out) MoveWindow(g_zoom_out, width - 120, find_y, 34, 24, TRUE);
+  if (g_zoom_reset) MoveWindow(g_zoom_reset, width - 82, find_y, 44, 24, TRUE);
+  if (g_zoom_in) MoveWindow(g_zoom_in, width - 34, find_y, 30, 24, TRUE);
 
   if (g_handler) {
     g_handler->ResizeBrowsers(client.right,
@@ -302,6 +344,37 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
           0, 42, 62, 26, window,
           reinterpret_cast<HMENU>(static_cast<INT_PTR>(kHistoryButtonId)),
           GetModuleHandleW(nullptr), nullptr);
+      g_find_bar = CreateWindowExW(
+          WS_EX_CLIENTEDGE, L"EDIT", L"",
+          WS_CHILD | WS_VISIBLE | ES_LEFT | ES_AUTOHSCROLL,
+          8, 80, 500, 24, window,
+          reinterpret_cast<HMENU>(static_cast<INT_PTR>(kFindEditId)),
+          GetModuleHandleW(nullptr), nullptr);
+      g_find_previous = CreateWindowExW(
+          0, L"BUTTON", L"Previous", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+          0, 80, 56, 24, window,
+          reinterpret_cast<HMENU>(static_cast<INT_PTR>(kFindPreviousId)),
+          GetModuleHandleW(nullptr), nullptr);
+      g_find_next = CreateWindowExW(
+          0, L"BUTTON", L"Next", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+          0, 80, 56, 24, window,
+          reinterpret_cast<HMENU>(static_cast<INT_PTR>(kFindNextId)),
+          GetModuleHandleW(nullptr), nullptr);
+      g_zoom_out = CreateWindowExW(
+          0, L"BUTTON", L"-", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+          0, 80, 34, 24, window,
+          reinterpret_cast<HMENU>(static_cast<INT_PTR>(kZoomOutId)),
+          GetModuleHandleW(nullptr), nullptr);
+      g_zoom_reset = CreateWindowExW(
+          0, L"BUTTON", L"100%", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+          0, 80, 44, 24, window,
+          reinterpret_cast<HMENU>(static_cast<INT_PTR>(kZoomResetId)),
+          GetModuleHandleW(nullptr), nullptr);
+      g_zoom_in = CreateWindowExW(
+          0, L"BUTTON", L"+", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+          0, 80, 30, 24, window,
+          reinterpret_cast<HMENU>(static_cast<INT_PTR>(kZoomInId)),
+          GetModuleHandleW(nullptr), nullptr);
       g_close_tab_button = CreateWindowExW(
           0, L"BUTTON", L"Close tab", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
           792, 42, 32, 26, window,
@@ -309,7 +382,9 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
           GetModuleHandleW(nullptr), nullptr);
       if (!g_new_tab_button || !g_back_button || !g_forward_button ||
           !g_reload_button || !g_address_bar || !g_go_button ||
-          !g_close_tab_button || !g_bookmark_button || !g_history_button || !g_status_bar) return -1;
+          !g_close_tab_button || !g_bookmark_button || !g_history_button ||
+          !g_find_bar || !g_find_previous || !g_find_next || !g_zoom_out ||
+          !g_zoom_reset || !g_zoom_in || !g_status_bar) return -1;
       SetWindowSubclass(g_address_bar, AddressBarSubclassProc, 1, 0);
       return 0;
     }
@@ -367,6 +442,21 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
         ShowEntryMenu(window, false);
         return 0;
       }
+      if (command == kFindEditId && HIWORD(wparam) == EN_CHANGE) {
+        FindInPage(true, false);
+        return 0;
+      }
+      if (command == kFindPreviousId) {
+        FindInPage(false, true);
+        return 0;
+      }
+      if (command == kFindNextId) {
+        FindInPage(true, true);
+        return 0;
+      }
+      if (command == kZoomOutId) { ChangeZoom(-0.5); return 0; }
+      if (command == kZoomResetId) { ResetZoom(); return 0; }
+      if (command == kZoomInId) { ChangeZoom(0.5); return 0; }
       if (command == kGoButtonId) {
         NavigateToAddress();
         return 0;
@@ -447,6 +537,15 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
       if (action == 1) {
         SetFocus(g_address_bar);
         SendMessageW(g_address_bar, EM_SETSEL, 0, -1);
+      } else if (action == 19) {
+        SetFocus(g_find_bar);
+        SendMessageW(g_find_bar, EM_SETSEL, 0, -1);
+      } else if (action == 20) {
+        ChangeZoom(0.5);
+      } else if (action == 21) {
+        ChangeZoom(-0.5);
+      } else if (action == 22) {
+        ResetZoom();
       } else if (action == 2) {
         g_handler->CreateTab(L"about:blank");
       } else if (action == 3) {
