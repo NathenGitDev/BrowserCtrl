@@ -5,6 +5,7 @@
 #include "client_app.h"
 #include "client_handler.h"
 #include "gui/browser_window.h"
+#include "profile/browser_store.h"
 
 int APIENTRY wWinMain(HINSTANCE instance, HINSTANCE, wchar_t*, int show_command) {
   CefMainArgs main_args(instance);
@@ -26,6 +27,9 @@ int APIENTRY wWinMain(HINSTANCE instance, HINSTANCE, wchar_t*, int show_command)
     CefShutdown();
     return 1;
   }
+
+  BrowserStore store;
+  BrowserCtrl::GUI::SetBrowserStore(&store);
 
   CefRefPtr<BrowserCtrlHandler> handler(new BrowserCtrlHandler());
   handler->SetMainWindow(main_window);
