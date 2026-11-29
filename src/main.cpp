@@ -6,6 +6,7 @@
 #include "client_handler.h"
 #include "gui/browser_window.h"
 #include "profile/browser_store.h"
+#include "extensions/extension_manager.h"
 
 int APIENTRY wWinMain(HINSTANCE instance, HINSTANCE, wchar_t*, int show_command) {
   CefMainArgs main_args(instance);
@@ -25,6 +26,11 @@ int APIENTRY wWinMain(HINSTANCE instance, HINSTANCE, wchar_t*, int show_command)
   CefString(&settings.browser_subprocess_path).FromWString(L"");
 
   if (!CefInitialize(main_args, settings, app, nullptr)) return 1;
+
+  // Keep the manager alive until CEF shuts down; extensions load into the
+  // persistent global request context, never into private contexts.
+  BrowserCtrl::Extensions::ExtensionManager extension_manager;
+  extension_manager.LoadInstalled(CefRequestContext::GetGlobalContext());
 
   HWND main_window = BrowserCtrl::GUI::CreateMainWindow(instance);
   if (!main_window) {
