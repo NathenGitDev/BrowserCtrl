@@ -7,6 +7,7 @@
 #include <iterator>
 #include <cstddef>
 #include <string>
+#include <utility>
 
 namespace {
 constexpr int kMaximumHistoryEntries = 500;
@@ -32,7 +33,13 @@ BrowserStore::BrowserStore() {
     directory += L"\\BrowserCtrl";
     CreateDirectoryW(directory.c_str(), nullptr);
     profile_path_ = directory + L"\\profile.ini";
+    cache_path_ = directory + L"\\Cache";
+    CreateDirectoryW(cache_path_.c_str(), nullptr);
   }
+}
+
+std::wstring BrowserStore::GetCachePath() const {
+  return cache_path_;
 }
 
 void BrowserStore::WriteEntry(const wchar_t* section, int index,
