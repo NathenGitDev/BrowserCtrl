@@ -4,6 +4,8 @@
 #include <shlobj.h>
 
 #include <algorithm>
+#include <iterator>
+#include <cstddef>
 #include <string>
 
 namespace {
