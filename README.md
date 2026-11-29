@@ -11,7 +11,7 @@ BrowserCtrl is an experimental native Windows browser built with **C++ and Chrom
 - Find-in-page with previous/next match navigation (Ctrl+F)
 - Page zoom controls with reset to 100% (Ctrl++, Ctrl+-, Ctrl+0)
 - Page title and address synchronization
-- Keyboard shortcuts: Ctrl+L, Ctrl+T, Ctrl+W, Ctrl+R, F5, Ctrl+Tab, Ctrl+Shift+Tab, Ctrl+1 through Ctrl+9, Alt+Left, and Alt+Right
+- Keyboard shortcuts: Ctrl+L, Ctrl+F, Ctrl+J, Ctrl+T, Ctrl+W, Ctrl+R, F5, Ctrl+plus/minus/0, Ctrl+Tab, Ctrl+Shift+Tab, Ctrl+1 through Ctrl+9, Alt+Left, and Alt+Right
 - Bookmark storage and a bookmarks menu
 - Browsing history storage and a history menu
 - Session restore for up to 50 open tabs
