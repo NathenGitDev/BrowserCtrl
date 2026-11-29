@@ -58,6 +58,7 @@ target_link_libraries(BrowserCtrl PRIVATE
   shlwapi
   rpcrt4
   shell32
+  ole32
 )
 
 if(DEFINED CEF_STANDARD_LIBS)
