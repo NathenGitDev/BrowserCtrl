@@ -39,6 +39,8 @@ constexpr UINT kTabsChangedMessage = WM_APP + 5;
 constexpr UINT kActiveTabChangedMessage = WM_APP + 6;
 constexpr UINT kAllTabsClosedMessage = WM_APP + 7;
 constexpr UINT kBrowserShortcutMessage = WM_APP + 8;
+constexpr UINT kDownloadStatusMessage = WM_APP + 9;
+constexpr int kStatusBarHeight = 24;
 
 HWND g_back_button = nullptr;
 HWND g_forward_button = nullptr;
@@ -49,6 +51,7 @@ HWND g_new_tab_button = nullptr;
 HWND g_close_tab_button = nullptr;
 HWND g_bookmark_button = nullptr;
 HWND g_history_button = nullptr;
+HWND g_status_bar = nullptr;
 BrowserStore* g_store = nullptr;
 std::vector<BrowserEntry> g_menu_entries;
 std::vector<HWND> g_tab_buttons;
@@ -192,6 +195,7 @@ void ResizeControls(HWND window) {
   if (g_close_tab_button) MoveWindow(g_close_tab_button, width - 40, kTabBarHeight + 8, 32, 26, TRUE);
   if (g_bookmark_button) MoveWindow(g_bookmark_button, width - 212, kTabBarHeight + 8, 62, 26, TRUE);
   if (g_history_button) MoveWindow(g_history_button, width - 146, kTabBarHeight + 8, 62, 26, TRUE);
+  if (g_status_bar) MoveWindow(g_status_bar, 8, client.bottom - kStatusBarHeight, std::max(100, width - 16), 20, TRUE);
   if (g_go_button) MoveWindow(g_go_button, width - 78, kTabBarHeight + 8, 36, 26, TRUE);
   if (g_close_tab_button) MoveWindow(g_close_tab_button, width - 38, kTabBarHeight + 8, 30, 26, TRUE);
   if (g_address_bar) MoveWindow(g_address_bar, 226, kTabBarHeight + 8, std::max(100, width - 446), 26, TRUE);
@@ -199,7 +203,7 @@ void ResizeControls(HWND window) {
 
   if (g_handler) {
     g_handler->ResizeBrowsers(client.right,
-                              std::max(0, client.bottom - kBrowserTop));
+                              std::max(0, client.bottom - kBrowserTop - kStatusBarHeight));
   }
   RefreshTabButtons(window);
 }
@@ -261,6 +265,9 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
           0, 42, 62, 26, window,
           reinterpret_cast<HMENU>(static_cast<INT_PTR>(kBookmarkButtonId)),
           GetModuleHandleW(nullptr), nullptr);
+      g_status_bar = CreateWindowExW(
+          0, L"STATIC", L"Ready", WS_CHILD | WS_VISIBLE | SS_LEFT,
+          8, 0, 500, 20, window, nullptr, GetModuleHandleW(nullptr), nullptr);
       g_history_button = CreateWindowExW(
           0, L"BUTTON", L"History", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
           0, 42, 62, 26, window,
@@ -273,7 +280,7 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
           GetModuleHandleW(nullptr), nullptr);
       if (!g_new_tab_button || !g_back_button || !g_forward_button ||
           !g_reload_button || !g_address_bar || !g_go_button ||
-          !g_close_tab_button || !g_bookmark_button || !g_history_button) return -1;
+          !g_close_tab_button || !g_bookmark_button || !g_history_button || !g_status_bar) return -1;
       SetWindowSubclass(g_address_bar, AddressBarSubclassProc, 1, 0);
       return 0;
     }
@@ -440,6 +447,11 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
           g_handler->ActivateTab(tabs[index].identifier);
         }
       }
+      return 0;
+    }
+    case kDownloadStatusMessage: {
+      std::unique_ptr<std::wstring> status(reinterpret_cast<std::wstring*>(lparam));
+      if (status && g_status_bar) SetWindowTextW(g_status_bar, status->c_str());
       return 0;
     }
     case kAllTabsClosedMessage:
