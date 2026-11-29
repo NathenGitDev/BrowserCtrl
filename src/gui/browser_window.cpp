@@ -81,7 +81,7 @@ std::wstring ReadAddressBar() {
 
 std::wstring ReadFindBar() {
   const int length = GetWindowTextLengthW(g_find_bar);
-  std::wstring value(static_cast<size_t>(length) + 1, L'\\0');
+  std::wstring value(static_cast<size_t>(length) + 1, L'\0');
   GetWindowTextW(g_find_bar, value.data(), length + 1);
   value.resize(static_cast<size_t>(length));
   return value;
