@@ -1,0 +1,114 @@
+#!/usr/bin/env python3
+"""Run repository-level checks that do not require the Windows CEF SDK."""
+
+from pathlib import Path
+import ast
+import re
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+REQUIRED_FILES = (
+    "CMakeLists.txt",
+    "src/main.cpp",
+    "src/client_handler.h",
+    "src/client_handler.cpp",
+    "src/gui/browser_window.cpp",
+    "src/profile/browser_store.cpp",
+    "tools/check_source_hygiene.py",
+)
+TEXT_SUFFIXES = {".cpp", ".h", ".cmake", ".py", ".yml", ".yaml", ".json", ".md", ".txt"}
+IGNORED_DIRS = {".git", ".vs", "build", "out"}
+CONFLICT_MARKERS = ("<<<<<<< ", "=======", ">>>>>>> ")
+
+
+def check_required_files():
+    return [f"missing required file: {name}" for name in REQUIRED_FILES
+            if not (ROOT / name).is_file()]
+
+
+def check_cmake_configuration():
+    path = ROOT / "CMakeLists.txt"
+    content = path.read_text(encoding="utf-8")
+    errors = []
+    if "if(NOT WIN32)" not in content:
+        errors.append("CMake must reject non-Windows builds")
+    if "target_compile_features(BrowserCtrl PRIVATE cxx_std_17)" not in content:
+        errors.append("BrowserCtrl must explicitly require C++17")
+    match = re.search(r"add_executable\(BrowserCtrl WIN32(.*?)\)", content, re.S)
+    if not match:
+        errors.append("BrowserCtrl executable source list was not found")
+    else:
+        for source in re.findall(r"src/[A-Za-z0-9_./-]+\.cpp", match.group(1)):
+            if not (ROOT / source).is_file():
+                errors.append(f"CMake references missing source: {source}")
+    return errors
+
+
+def check_python_syntax():
+    errors = []
+    for path in sorted(ROOT.rglob("*.py")):
+        if any(part in IGNORED_DIRS for part in path.relative_to(ROOT).parts):
+            continue
+        try:
+            ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+        except (UnicodeDecodeError, SyntaxError) as error:
+            errors.append(f"{path.relative_to(ROOT)}: Python syntax error: {error}")
+    return errors
+
+
+def check_conflict_markers():
+    errors = []
+    for path in sorted(ROOT.rglob("*")):
+        if (not path.is_file() or path.suffix.lower() not in TEXT_SUFFIXES
+                or any(part in IGNORED_DIRS for part in path.relative_to(ROOT).parts)):
+            continue
+        try:
+            lines = path.read_text(encoding="utf-8").splitlines()
+        except UnicodeDecodeError:
+            continue
+        for number, line in enumerate(lines, 1):
+            if line.startswith(CONFLICT_MARKERS):
+                errors.append(f"{path.relative_to(ROOT)}:{number}: merge-conflict marker")
+    return errors
+
+
+def check_browser_lifecycle_guards():
+    header = (ROOT / "src/client_handler.h").read_text(encoding="utf-8")
+    source = (ROOT / "src/client_handler.cpp").read_text(encoding="utf-8")
+    errors = []
+    if "pending_creations_" not in header:
+        errors.append("browser handler must track pending browser creations")
+    if "pending_creations_ > 0" not in source:
+        errors.append("shutdown must wait for pending browser creations")
+    if "if (closing_all_)" not in source:
+        errors.append("late-created browsers must close during shutdown")
+    if "kMaximumDownloadRecords" not in source:
+        errors.append("download history must have a bounded in-memory record policy")
+    return errors
+
+
+def main():
+    checks = (
+        ("required project files", check_required_files),
+        ("CMake configuration and source list", check_cmake_configuration),
+        ("Python syntax", check_python_syntax),
+        ("merge-conflict markers", check_conflict_markers),
+        ("browser lifecycle and download guards", check_browser_lifecycle_guards),
+    )
+    failures = []
+    for label, check in checks:
+        errors = check()
+        if errors:
+            failures.extend(f"{label}: {error}" for error in errors)
+            print(f"FAIL  {label}")
+        else:
+            print(f"PASS  {label}")
+    if failures:
+        print("\\n".join(failures))
+        return 1
+    print(f"All {len(checks)} repository checks passed.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
