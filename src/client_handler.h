@@ -2,6 +2,7 @@
 
 #include <windows.h>
 
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -17,8 +18,8 @@ struct BrowserDownloadInfo {
   std::wstring file_name;
   std::wstring full_path;
   std::wstring url;
-  int64_t received_bytes = 0;
-  int64_t total_bytes = 0;
+  std::int64_t received_bytes = 0;
+  std::int64_t total_bytes = 0;
   int percent_complete = -1;
   bool is_paused = false;
   bool is_complete = false;
