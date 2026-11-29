@@ -17,7 +17,7 @@ constexpr UINT kAllTabsClosedMessage = WM_APP + 7;
 constexpr UINT kBrowserShortcutMessage = WM_APP + 8;
 constexpr UINT kDownloadStatusMessage = WM_APP + 9;
 constexpr UINT kOpenPopupInTabMessage = WM_APP + 10;
-constexpr int kToolbarHeight = 76;
+constexpr int kToolbarHeight = 108;
 }
 
 void BrowserCtrlHandler::SetMainWindow(HWND window) {
@@ -216,6 +216,10 @@ bool BrowserCtrlHandler::OnPreKeyEvent(CefRefPtr<CefBrowser> browser,
   else if (control && event.windows_key_code == 'T') action = 2;
   else if (control && event.windows_key_code == 'W') action = 3;
   else if (control && event.windows_key_code == 'R') action = 4;
+  else if (control && event.windows_key_code == 'F') action = 19;
+  else if (control && event.windows_key_code == VK_OEM_PLUS) action = 20;
+  else if (control && event.windows_key_code == VK_OEM_MINUS) action = 21;
+  else if (control && event.windows_key_code == '0') action = 22;
   else if (control && event.windows_key_code == VK_TAB) action = shift ? 6 : 5;
   else if (alt && event.windows_key_code == VK_LEFT) action = 7;
   else if (alt && event.windows_key_code == VK_RIGHT) action = 8;
