@@ -95,6 +95,8 @@ def check_browser_lifecycle_guards(root=ROOT):
         errors.append("shutdown completion must be one-shot and account for pending creations")
     if "MaybeNotifyAllTabsClosed();" not in source:
         errors.append("browser close and failed creation paths must complete shutdown")
+    if "static_cast<LPARAM>(browser->GetIdentifier())" not in source:
+        errors.append("navigation state messages must identify their source tab")
     if "tabs_.size() == 1 && pending_creations_ == 0" not in source:
         errors.append("closing the last live tab must not discard pending tab creations")
     return errors
@@ -158,6 +160,8 @@ def check_native_ui(root=ROOT):
         errors.append("download list activation must be handled as a notification by its owning window")
     if "g_tab_buttons" in gui or "kTabButtonBaseId" in gui:
         errors.append("browser tabs must use the native tab control rather than generated buttons")
+    if "active->GetIdentifier() != static_cast<int>(lparam)" not in gui:
+        errors.append("stale navigation events must not update the active tab controls")
     return errors
 
 
