@@ -55,6 +55,7 @@ HWND g_status_bar = nullptr;
 BrowserStore* g_store = nullptr;
 std::vector<BrowserEntry> g_menu_entries;
 std::vector<HWND> g_tab_buttons;
+bool g_session_saved = false;
 BrowserCtrlHandler* g_handler = nullptr;
 
 std::wstring ReadAddressBar() {
@@ -175,6 +176,25 @@ void ShowEntryMenu(HWND window, bool bookmarks) {
   TrackPopupMenu(menu, TPM_LEFTALIGN | TPM_TOPALIGN | TPM_RIGHTBUTTON,
                  rect.left, rect.bottom, 0, window, nullptr);
   DestroyMenu(menu);
+}
+
+void SaveCurrentSession() {
+  if (!g_store || !g_handler) return;
+  std::vector<BrowserEntry> entries;
+  for (const auto& tab : g_handler->GetTabs()) {
+    entries.push_back({tab.title, tab.url});
+  }
+  g_store->SaveSession(entries);
+}
+
+void CloseActiveTab() {
+  if (!g_handler) return;
+  auto active = g_handler->GetActiveBrowser();
+  if (!active) return;
+  const auto tabs = g_handler->GetTabs();
+  SaveCurrentSession();
+  if (tabs.size() == 1) g_session_saved = true;
+  g_handler->CloseTab(active->GetIdentifier());
 }
 
 void ResizeControls(HWND window) {
@@ -302,8 +322,7 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
         return 0;
       }
       if (command == kCloseTabButtonId) {
-        auto active = g_handler->GetActiveBrowser();
-        if (active) g_handler->CloseTab(active->GetIdentifier());
+        CloseActiveTab();
         return 0;
       }
       if (command >= kBookmarkMenuBase &&
@@ -382,6 +401,7 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
     }
     case kBrowserCreatedMessage:
     case kTabsChangedMessage:
+      if (!g_session_saved && g_handler && !g_handler->IsClosing()) SaveCurrentSession();
       ResizeControls(window);
       return 0;
     case kActiveTabChangedMessage: {
@@ -421,8 +441,7 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
       } else if (action == 2) {
         g_handler->CreateTab(L"about:blank");
       } else if (action == 3) {
-        auto active = g_handler->GetActiveBrowser();
-        if (active) g_handler->CloseTab(active->GetIdentifier());
+        CloseActiveTab();
       } else if (action == 4 || action == 9) {
         auto active = g_handler->GetActiveBrowser();
         if (active) active->Reload();
@@ -461,7 +480,11 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
       if (g_handler) {
         if (g_handler->ConsumeCefCloseNotification()) return 0;
         if (g_handler->HasOpenTabs()) {
-          if (!g_handler->IsClosing()) g_handler->CloseAllTabs();
+          if (!g_handler->IsClosing()) {
+            SaveCurrentSession();
+            g_session_saved = true;
+            g_handler->CloseAllTabs();
+          }
           return 0;
         }
       }
