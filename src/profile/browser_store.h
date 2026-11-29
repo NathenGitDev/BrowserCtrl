@@ -22,6 +22,7 @@ class BrowserStore {
 
  private:
   std::wstring profile_path_;
+  std::wstring cache_path_;
 
   std::vector<BrowserEntry> ReadEntries(const wchar_t* section,
                                         int limit) const;
