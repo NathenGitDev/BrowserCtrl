@@ -1,6 +1,7 @@
 #include "client_handler.h"
 
 #include "include/cef_browser.h"
+#include "include/cef_download_handler.h"
 
 #include <algorithm>
 
@@ -13,6 +14,7 @@ constexpr UINT kTabsChangedMessage = WM_APP + 5;
 constexpr UINT kActiveTabChangedMessage = WM_APP + 6;
 constexpr UINT kAllTabsClosedMessage = WM_APP + 7;
 constexpr UINT kBrowserShortcutMessage = WM_APP + 8;
+constexpr UINT kDownloadStatusMessage = WM_APP + 9;
 constexpr int kToolbarHeight = 76;
 }
 
@@ -155,6 +157,44 @@ CefRefPtr<CefLoadHandler> BrowserCtrlHandler::GetLoadHandler() {
 
 CefRefPtr<CefKeyboardHandler> BrowserCtrlHandler::GetKeyboardHandler() {
   return this;
+}
+
+CefRefPtr<CefDownloadHandler> BrowserCtrlHandler::GetDownloadHandler() {
+  return this;
+}
+
+bool BrowserCtrlHandler::OnBeforePopup(
+    CefRefPtr<CefBrowser> browser, CefRefPtr<CefFrame> frame, int popup_id,
+    const CefString& target_url, const CefString& target_frame_name,
+    WindowOpenDisposition target_disposition, bool user_gesture,
+    const CefPopupFeatures& popup_features, CefWindowInfo& window_info,
+    CefRefPtr<CefClient>& client, CefBrowserSettings& settings,
+    CefRefPtr<CefDictionaryValue>& extra_info, bool* no_javascript_access) {
+  const std::wstring url = target_url.empty() ? L"about:blank" : target_url.ToWString();
+  CreateTab(url);
+  return true;
+}
+
+bool BrowserCtrlHandler::OnBeforeDownload(
+    CefRefPtr<CefBrowser> browser, CefRefPtr<CefDownloadItem> download_item,
+    const CefString& suggested_name,
+    CefRefPtr<CefBeforeDownloadCallback> callback) {
+  if (!callback) return false;
+  callback->Continue(L"", true);
+  return true;
+}
+
+void BrowserCtrlHandler::OnDownloadUpdated(
+    CefRefPtr<CefBrowser> browser, CefRefPtr<CefDownloadItem> download_item,
+    CefRefPtr<CefDownloadItemCallback> callback) {
+  if (!main_window_ || !download_item) return;
+  std::wstring status = L"Download: " + download_item->GetSuggestedFileName().ToWString();
+  if (download_item->IsComplete()) status = L"Downloaded: " + download_item->GetSuggestedFileName().ToWString();
+  else if (download_item->IsCanceled()) status = L"Download canceled: " + download_item->GetSuggestedFileName().ToWString();
+  else status += L" (" + std::to_wstring(download_item->GetPercentComplete()) + L"%)";
+  auto* value = new std::wstring(std::move(status));
+  if (!PostMessageW(main_window_, kDownloadStatusMessage, 0,
+                    reinterpret_cast<LPARAM>(value))) delete value;
 }
 
 bool BrowserCtrlHandler::OnPreKeyEvent(CefRefPtr<CefBrowser> browser,
