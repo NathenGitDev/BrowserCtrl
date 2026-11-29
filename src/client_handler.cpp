@@ -35,11 +35,8 @@ bool BrowserCtrlHandler::CreateTab(const std::wstring& url) {
                   ? client.bottom - kToolbarHeight : 0));
 
   CefBrowserSettings settings;
-  activate_next_created_tab_ = true;
-  const bool created = CefBrowserHost::CreateBrowser(
+  return CefBrowserHost::CreateBrowser(
       window_info, this, CefString(url), settings, nullptr, nullptr);
-  if (!created) activate_next_created_tab_ = false;
-  return created;
 }
 
 void BrowserCtrlHandler::ActivateTab(int identifier) {
@@ -228,10 +225,7 @@ void BrowserCtrlHandler::OnAfterCreated(CefRefPtr<CefBrowser> browser) {
   tab.url = L"about:blank";
   tabs_.push_back(std::move(tab));
 
-  if (active_identifier_ == -1 || activate_next_created_tab_) {
-    active_identifier_ = browser->GetIdentifier();
-  }
-  activate_next_created_tab_ = false;
+  active_identifier_ = browser->GetIdentifier();
   ShowActiveBrowser();
   NotifyTabsChanged();
   NotifyActiveTabChanged();
