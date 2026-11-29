@@ -52,7 +52,6 @@ class BrowserCtrlHandler final : public CefClient,
   std::vector<BrowserTabInfo> GetTabs() const;
   bool IsClosing() const;
   bool HasOpenTabs() const;
-  bool ConsumeCefCloseNotification();
   std::vector<BrowserDownloadInfo> GetDownloads() const;
   void PauseDownload(int identifier);
   void ResumeDownload(int identifier);
@@ -131,7 +130,6 @@ class BrowserCtrlHandler final : public CefClient,
   std::vector<DownloadRecord> downloads_;
   int active_identifier_ = -1;
   bool closing_all_ = false;
-  bool suppress_next_main_close_ = false;
 
   IMPLEMENT_REFCOUNTING(BrowserCtrlHandler);
 };
