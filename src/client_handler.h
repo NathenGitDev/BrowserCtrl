@@ -67,6 +67,7 @@ class BrowserCtrlHandler final : public CefClient,
   std::vector<Tab> tabs_;
   int active_identifier_ = -1;
   bool closing_all_ = false;
+  bool activate_next_created_tab_ = false;
 
   IMPLEMENT_REFCOUNTING(BrowserCtrlHandler);
 };
