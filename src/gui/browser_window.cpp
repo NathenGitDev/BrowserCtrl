@@ -40,6 +40,7 @@ constexpr int kCancelDownloadId = 6104;
 constexpr int kOpenDownloadId = 6105;
 constexpr int kShowDownloadFolderId = 6106;
 constexpr int kClearDownloadsId = 6107;
+constexpr int kRetryDownloadId = 6108;
 constexpr int kBookmarkMenuBase = 4000;
 constexpr int kHistoryMenuBase = 5000;
 constexpr int kTabButtonBaseId = 2000;
@@ -282,6 +283,7 @@ LRESULT CALLBACK DownloadsWindowProc(HWND window, UINT message,
           {kPauseDownloadId, L"Pause", 64},
           {kResumeDownloadId, L"Resume", 72},
           {kCancelDownloadId, L"Cancel", 64},
+          {kRetryDownloadId, L"Retry", 64},
           {kOpenDownloadId, L"Open", 64},
           {kShowDownloadFolderId, L"Show in folder", 112},
           {kClearDownloadsId, L"Clear finished", 112}};
@@ -308,7 +310,8 @@ LRESULT CALLBACK DownloadsWindowProc(HWND window, UINT message,
       const int y = std::max(60, height - 36);
       const struct ButtonSpec { int id; int width; } buttons[] = {
           {kPauseDownloadId, 64}, {kResumeDownloadId, 72},
-          {kCancelDownloadId, 64}, {kOpenDownloadId, 64},
+          {kCancelDownloadId, 64}, {kRetryDownloadId, 64},
+          {kOpenDownloadId, 64},
           {kShowDownloadFolderId, 112}, {kClearDownloadsId, 112}};
       for (const auto& spec : buttons) {
         HWND button = GetDlgItem(window, spec.id);
@@ -332,7 +335,11 @@ LRESULT CALLBACK DownloadsWindowProc(HWND window, UINT message,
         g_handler->ResumeDownload(item.identifier);
       else if (LOWORD(wparam) == kCancelDownloadId && GetSelectedDownload(item))
         g_handler->CancelDownload(item.identifier);
-      else if (LOWORD(wparam) == kOpenDownloadId && GetSelectedDownload(item)) {
+      else if (LOWORD(wparam) == kRetryDownloadId && GetSelectedDownload(item)) {
+        auto active = g_handler->GetActiveBrowser();
+        if (active && !item.url.empty())
+          active->GetHost()->StartDownload(ToUtf8(item.url));
+      } else if (LOWORD(wparam) == kOpenDownloadId && GetSelectedDownload(item)) {
         if (item.is_complete && !item.full_path.empty())
           ShellExecuteW(nullptr, L"open", item.full_path.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
       } else if (LOWORD(wparam) == kShowDownloadFolderId && GetSelectedDownload(item)) {
