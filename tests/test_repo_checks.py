@@ -49,6 +49,9 @@ class RepositoryCheckTests(unittest.TestCase):
         self.assertEqual(check_repo.check_browser_lifecycle_guards(), [])
         self.assertEqual(check_repo.check_feature_modules(), [])
 
+    def test_native_menus_tabs_and_report_lists(self):
+        self.assertEqual(check_repo.check_native_ui(), [])
+
 
 if __name__ == "__main__":
     unittest.main()
