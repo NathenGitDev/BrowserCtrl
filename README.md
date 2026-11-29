@@ -29,9 +29,9 @@ BrowserCtrl scans this folder at startup:
 
     %LOCALAPPDATA%/BrowserCtrl/Extensions/
 
-Place each unpacked extension in its own subfolder. Each extension folder must contain a manifest.json at its root. BrowserCtrl discovers each matching folder before CEF starts and passes the unpacked paths to Chromium with the `--load-extension` startup switch. Browser windows use CEF's Chrome browser style, which is required for the Chrome extension APIs.
+Place each unpacked extension in its own subfolder. Each extension folder must contain a manifest.json at its root. Open **Extensions** in the toolbar to manage unpacked extensions. Choose **Install folder...** and select a folder containing a root `manifest.json`; BrowserCtrl copies it into the managed Extensions directory. Each extension can be enabled or disabled, removed from the active set, or opened in File Explorer. Disabled extensions are marked with a BrowserCtrl metadata file and are omitted from the next startup load list. Removed extension files are moved to a sibling `RemovedExtensions` folder so the running Chromium process does not lose files it may still be using.
 
-CEF supports only a subset of Chromium extension APIs. Compatibility depends on the CEF build and extension manifest. The startup switch is intended for standard, unbranded CEF builds; loading extensions requires the Chrome browser style. There is not yet an extension-store UI, install-from-archive flow, enable/disable UI, or per-extension permission UI. Only use extensions from sources you trust.
+Extension changes are saved immediately but take effect after restarting BrowserCtrl because CEF receives extension paths during process startup. BrowserCtrl does not download extensions from a store or install ZIP archives. CEF supports only a subset of Chromium extension APIs; compatibility depends on the CEF build and extension manifest. Only use extensions from sources you trust.
 
 ## Keyboard shortcuts
 
