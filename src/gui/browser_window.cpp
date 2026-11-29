@@ -112,6 +112,8 @@ void RefreshTabButtons(HWND window) {
   if (!g_handler) return;
 
   const auto tabs = g_handler->GetTabs();
+  auto active_browser = g_handler->GetActiveBrowser();
+  const int active_id = active_browser ? active_browser->GetIdentifier() : -1;
   RECT client{};
   GetClientRect(window, &client);
   const int available = std::max(120, client.right - 48);
@@ -119,7 +121,8 @@ void RefreshTabButtons(HWND window) {
       ? 0 : std::max(100, std::min(220, available / static_cast<int>(tabs.size())));
 
   for (size_t i = 0; i < tabs.size(); ++i) {
-    std::wstring label = tabs[i].is_loading ? L"◌ " : L"";
+    std::wstring label = tabs[i].identifier == active_id ? L"● " : L"";
+    if (tabs[i].is_loading) label += L"◌ ";
     label += tabs[i].title.empty() ? L"New Tab" : tabs[i].title;
     if (label.size() > 24) label = label.substr(0, 21) + L"...";
     HWND button = CreateWindowExW(
@@ -156,21 +159,8 @@ void ResizeControls(HWND window) {
   if (g_new_tab_button) MoveWindow(g_new_tab_button, width - 42, 3, 36, 28, TRUE);
 
   if (g_handler) {
-    for (const auto& tab : g_handler->GetTabs()) {
-      auto browser = g_handler->GetActiveBrowser();
-      (void)browser;
-      // Each CEF child window is resized by identifier through the active tab
-      // and by the browser manager when tabs are switched.
-      if (tab.identifier >= 0) {
-        // The active child is the one returned by GetActiveBrowser().
-      }
-    }
-    auto active = g_handler->GetActiveBrowser();
-    if (active) {
-      HWND child = active->GetHost()->GetWindowHandle();
-      if (child) MoveWindow(child, 0, kBrowserTop, client.right,
-                            std::max(0, client.bottom - kBrowserTop), TRUE);
-    }
+    g_handler->ResizeBrowsers(client.right,
+                              std::max(0, client.bottom - kBrowserTop));
   }
   RefreshTabButtons(window);
 }
@@ -298,8 +288,15 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
         if (browser) {
           const std::wstring url = browser->GetMainFrame()->GetURL().ToWString();
           SetWindowTextW(g_address_bar, url.c_str());
-          const std::wstring title = browser->GetMainFrame()->GetName().ToWString();
-          (void)title;
+          const auto tabs = g_handler->GetTabs();
+          for (const auto& tab : tabs) {
+            if (tab.identifier == browser->GetIdentifier()) {
+              const std::wstring caption =
+                  tab.title.empty() ? L"BrowserCtrl" : tab.title + L" - BrowserCtrl";
+              SetWindowTextW(window, caption.c_str());
+              break;
+            }
+          }
         }
       }
       RefreshTabButtons(window);
