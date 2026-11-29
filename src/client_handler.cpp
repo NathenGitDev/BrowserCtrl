@@ -19,6 +19,7 @@ constexpr UINT kBrowserShortcutMessage = WM_APP + 8;
 constexpr UINT kOpenPopupInTabMessage = WM_APP + 10;
 constexpr UINT kDownloadsChangedMessage = WM_APP + 11;
 constexpr int kToolbarHeight = 108;
+constexpr int kStatusBarHeight = 24;
 }
 
 void BrowserCtrlHandler::SetMainWindow(HWND window) {
@@ -34,8 +35,7 @@ bool BrowserCtrlHandler::CreateTab(const std::wstring& url) {
   window_info.SetAsChild(
       main_window_,
       CefRect(0, kToolbarHeight, client.right,
-              client.bottom > kToolbarHeight
-                  ? client.bottom - kToolbarHeight : 0));
+              std::max(0, client.bottom - kToolbarHeight - kStatusBarHeight)));
 
   CefBrowserSettings settings;
   return CefBrowserHost::CreateBrowser(
