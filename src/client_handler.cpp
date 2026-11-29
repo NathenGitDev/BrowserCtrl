@@ -55,6 +55,15 @@ void BrowserCtrlHandler::CloseTab(int identifier) {
   tab->browser->GetHost()->CloseBrowser(false);
 }
 
+void BrowserCtrlHandler::ResizeBrowsers(int width, int height) {
+  for (auto& tab : tabs_) {
+    if (!tab.browser) continue;
+    HWND child = tab.browser->GetHost()->GetWindowHandle();
+    if (child) MoveWindow(child, 0, kToolbarHeight, width, height, TRUE);
+  }
+  ShowActiveBrowser();
+}
+
 void BrowserCtrlHandler::CloseAllTabs() {
   if (tabs_.empty()) {
     if (main_window_) PostMessageW(main_window_, WM_CLOSE, 0, 0);
