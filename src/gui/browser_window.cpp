@@ -1,7 +1,12 @@
 #include "browser_window.h"
+
 #include <commctrl.h>
+
+#include <algorithm>
 #include <memory>
 #include <string>
+#include <vector>
+
 #include "include/cef_browser.h"
 #include "include/cef_parser.h"
 #include "client_handler.h"
@@ -9,19 +14,34 @@
 namespace BrowserCtrl::GUI {
 namespace {
 constexpr wchar_t kWindowClass[] = L"BrowserCtrlWindow";
-constexpr int kBackButtonId = 1001, kForwardButtonId = 1002,
-              kReloadButtonId = 1003, kAddressBarId = 1004, kGoButtonId = 1005;
+constexpr int kBackButtonId = 1001;
+constexpr int kForwardButtonId = 1002;
+constexpr int kReloadButtonId = 1003;
+constexpr int kAddressBarId = 1004;
+constexpr int kGoButtonId = 1005;
+constexpr int kNewTabButtonId = 1006;
+constexpr int kCloseTabButtonId = 1007;
+constexpr int kTabButtonBaseId = 2000;
+constexpr int kTabBarHeight = 34;
 constexpr int kToolbarHeight = 42;
+constexpr int kBrowserTop = kTabBarHeight + kToolbarHeight;
+
 constexpr UINT kAddressChangedMessage = WM_APP + 1;
 constexpr UINT kTitleChangedMessage = WM_APP + 2;
 constexpr UINT kBrowserCreatedMessage = WM_APP + 3;
 constexpr UINT kNavigationStateMessage = WM_APP + 4;
+constexpr UINT kTabsChangedMessage = WM_APP + 5;
+constexpr UINT kActiveTabChangedMessage = WM_APP + 6;
+constexpr UINT kAllTabsClosedMessage = WM_APP + 7;
 
 HWND g_back_button = nullptr;
 HWND g_forward_button = nullptr;
 HWND g_reload_button = nullptr;
 HWND g_address_bar = nullptr;
 HWND g_go_button = nullptr;
+HWND g_new_tab_button = nullptr;
+HWND g_close_tab_button = nullptr;
+std::vector<HWND> g_tab_buttons;
 BrowserCtrlHandler* g_handler = nullptr;
 
 std::wstring ReadAddressBar() {
@@ -39,8 +59,6 @@ bool HasUriScheme(const std::wstring& value) {
       (delimiter != std::wstring::npos && colon > delimiter) || colon == 0) {
     return false;
   }
-
-  // Treat a numeric suffix such as localhost:3000 as a host port, not a scheme.
   if (colon + 1 < value.size() && value[colon + 1] >= L'0' &&
       value[colon + 1] <= L'9') {
     bool port_only = true;
@@ -54,10 +72,8 @@ bool HasUriScheme(const std::wstring& value) {
     }
     if (port_only) return false;
   }
-
   if (!((value[0] >= L'A' && value[0] <= L'Z') ||
         (value[0] >= L'a' && value[0] <= L'z'))) return false;
-
   for (size_t i = 1; i < colon; ++i) {
     const wchar_t c = value[i];
     if (!((c >= L'A' && c <= L'Z') || (c >= L'a' && c <= L'z') ||
@@ -74,9 +90,8 @@ std::string ToUtf8(const std::wstring& value) {
 
 void NavigateToAddress() {
   if (!g_handler) return;
-  auto browser = g_handler->GetBrowser();
+  auto browser = g_handler->GetActiveBrowser();
   if (!browser) return;
-
   std::wstring address = ReadAddressBar();
   if (address.empty()) return;
 
@@ -89,33 +104,75 @@ void NavigateToAddress() {
   browser->GetMainFrame()->LoadURL(ToUtf8(address));
 }
 
+void RefreshTabButtons(HWND window) {
+  for (HWND button : g_tab_buttons) {
+    if (button) DestroyWindow(button);
+  }
+  g_tab_buttons.clear();
+  if (!g_handler) return;
+
+  const auto tabs = g_handler->GetTabs();
+  RECT client{};
+  GetClientRect(window, &client);
+  const int available = std::max(120, client.right - 48);
+  const int tab_width = tabs.empty()
+      ? 0 : std::max(100, std::min(220, available / static_cast<int>(tabs.size())));
+
+  for (size_t i = 0; i < tabs.size(); ++i) {
+    std::wstring label = tabs[i].is_loading ? L"◌ " : L"";
+    label += tabs[i].title.empty() ? L"New Tab" : tabs[i].title;
+    if (label.size() > 24) label = label.substr(0, 21) + L"...";
+    HWND button = CreateWindowExW(
+        0, L"BUTTON", label.c_str(),
+        WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+        static_cast<int>(i) * tab_width, 3, tab_width - 3, 28,
+        window,
+        reinterpret_cast<HMENU>(static_cast<INT_PTR>(kTabButtonBaseId + i)),
+        GetModuleHandleW(nullptr), nullptr);
+    g_tab_buttons.push_back(button);
+  }
+  if (g_new_tab_button) {
+    MoveWindow(g_new_tab_button, client.right - 42, 3, 36, 28, TRUE);
+    ShowWindow(g_new_tab_button, SW_SHOW);
+  }
+}
+
 void ResizeControls(HWND window) {
   RECT client{};
   GetClientRect(window, &client);
   const int width = client.right - client.left;
-  const int address_left = 8 + 3 * 70 + 3 * 4;
-  const int address_width = width - address_left - 84;
 
-  if (g_back_button) MoveWindow(g_back_button, 8, 8, 70, 26, TRUE);
-  if (g_forward_button) MoveWindow(g_forward_button, 82, 8, 70, 26, TRUE);
-  if (g_reload_button) MoveWindow(g_reload_button, 156, 8, 70, 26, TRUE);
+  if (g_back_button) MoveWindow(g_back_button, 8, kTabBarHeight + 8, 64, 26, TRUE);
+  if (g_forward_button) MoveWindow(g_forward_button, 76, kTabBarHeight + 8, 70, 26, TRUE);
+  if (g_reload_button) MoveWindow(g_reload_button, 150, kTabBarHeight + 8, 70, 26, TRUE);
+  const int address_left = 226;
+  const int address_width = width - address_left - 126;
   if (g_address_bar) {
-    MoveWindow(g_address_bar, address_left, 8,
-               address_width > 80 ? address_width : 80, 26, TRUE);
+    MoveWindow(g_address_bar, address_left, kTabBarHeight + 8,
+               std::max(100, address_width), 26, TRUE);
   }
-  if (g_go_button) MoveWindow(g_go_button, width - 76, 8, 68, 26, TRUE);
+  if (g_go_button) MoveWindow(g_go_button, width - 92, kTabBarHeight + 8, 48, 26, TRUE);
+  if (g_close_tab_button) MoveWindow(g_close_tab_button, width - 40, kTabBarHeight + 8, 32, 26, TRUE);
+  if (g_new_tab_button) MoveWindow(g_new_tab_button, width - 42, 3, 36, 28, TRUE);
 
   if (g_handler) {
-    auto browser = g_handler->GetBrowser();
-    if (browser) {
-      HWND browser_window = browser->GetHost()->GetWindowHandle();
-      if (browser_window) {
-        MoveWindow(browser_window, 0, kToolbarHeight, client.right,
-                   client.bottom > kToolbarHeight
-                       ? client.bottom - kToolbarHeight : 0, TRUE);
+    for (const auto& tab : g_handler->GetTabs()) {
+      auto browser = g_handler->GetActiveBrowser();
+      (void)browser;
+      // Each CEF child window is resized by identifier through the active tab
+      // and by the browser manager when tabs are switched.
+      if (tab.identifier >= 0) {
+        // The active child is the one returned by GetActiveBrowser().
       }
     }
+    auto active = g_handler->GetActiveBrowser();
+    if (active) {
+      HWND child = active->GetHost()->GetWindowHandle();
+      if (child) MoveWindow(child, 0, kBrowserTop, client.right,
+                            std::max(0, client.bottom - kBrowserTop), TRUE);
+    }
   }
+  RefreshTabButtons(window);
 }
 
 LRESULT CALLBACK AddressBarSubclassProc(HWND window, UINT message,
@@ -139,72 +196,91 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
                             WPARAM wparam, LPARAM lparam) {
   switch (message) {
     case WM_CREATE: {
+      g_new_tab_button = CreateWindowExW(
+          0, L"BUTTON", L"+", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+          0, 3, 36, 28, window,
+          reinterpret_cast<HMENU>(static_cast<INT_PTR>(kNewTabButtonId)),
+          GetModuleHandleW(nullptr), nullptr);
       g_back_button = CreateWindowExW(
           0, L"BUTTON", L"Back", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
-          8, 8, 70, 26, window,
+          8, 42, 64, 26, window,
           reinterpret_cast<HMENU>(static_cast<INT_PTR>(kBackButtonId)),
           GetModuleHandleW(nullptr), nullptr);
       g_forward_button = CreateWindowExW(
           0, L"BUTTON", L"Forward", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
-          82, 8, 70, 26, window,
+          76, 42, 70, 26, window,
           reinterpret_cast<HMENU>(static_cast<INT_PTR>(kForwardButtonId)),
           GetModuleHandleW(nullptr), nullptr);
       g_reload_button = CreateWindowExW(
           0, L"BUTTON", L"Reload", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
-          156, 8, 70, 26, window,
+          150, 42, 70, 26, window,
           reinterpret_cast<HMENU>(static_cast<INT_PTR>(kReloadButtonId)),
           GetModuleHandleW(nullptr), nullptr);
       g_address_bar = CreateWindowExW(
           WS_EX_CLIENTEDGE, L"EDIT", L"https://example.com",
           WS_CHILD | WS_VISIBLE | ES_LEFT | ES_AUTOHSCROLL,
-          230, 8, 500, 26, window,
+          226, 42, 500, 26, window,
           reinterpret_cast<HMENU>(static_cast<INT_PTR>(kAddressBarId)),
           GetModuleHandleW(nullptr), nullptr);
       g_go_button = CreateWindowExW(
           0, L"BUTTON", L"Go", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
-          740, 8, 68, 26, window,
+          740, 42, 48, 26, window,
           reinterpret_cast<HMENU>(static_cast<INT_PTR>(kGoButtonId)),
           GetModuleHandleW(nullptr), nullptr);
-      if (!g_back_button || !g_forward_button || !g_reload_button ||
-          !g_address_bar || !g_go_button) return -1;
+      g_close_tab_button = CreateWindowExW(
+          0, L"BUTTON", L"Close tab", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+          792, 42, 32, 26, window,
+          reinterpret_cast<HMENU>(static_cast<INT_PTR>(kCloseTabButtonId)),
+          GetModuleHandleW(nullptr), nullptr);
+      if (!g_new_tab_button || !g_back_button || !g_forward_button ||
+          !g_reload_button || !g_address_bar || !g_go_button ||
+          !g_close_tab_button) return -1;
       SetWindowSubclass(g_address_bar, AddressBarSubclassProc, 1, 0);
       return 0;
     }
     case WM_SIZE:
       ResizeControls(window);
       return 0;
-    case WM_COMMAND:
+    case WM_COMMAND: {
       if (!g_handler) return 0;
-      if (LOWORD(wparam) == kGoButtonId) {
+      const int command = LOWORD(wparam);
+      if (command >= kTabButtonBaseId &&
+          command < kTabButtonBaseId + static_cast<int>(g_tab_buttons.size())) {
+        const auto tabs = g_handler->GetTabs();
+        const size_t index = static_cast<size_t>(command - kTabButtonBaseId);
+        if (index < tabs.size()) g_handler->ActivateTab(tabs[index].identifier);
+        return 0;
+      }
+      if (command == kNewTabButtonId) {
+        g_handler->CreateTab(L"https://www.google.com");
+        return 0;
+      }
+      if (command == kCloseTabButtonId) {
+        auto active = g_handler->GetActiveBrowser();
+        if (active) g_handler->CloseTab(active->GetIdentifier());
+        return 0;
+      }
+      if (command == kGoButtonId) {
         NavigateToAddress();
         return 0;
       }
-      if (LOWORD(wparam) == kBackButtonId ||
-          LOWORD(wparam) == kForwardButtonId ||
-          LOWORD(wparam) == kReloadButtonId) {
-        auto browser = g_handler->GetBrowser();
-        if (!browser) return 0;
-        if (LOWORD(wparam) == kBackButtonId && browser->CanGoBack()) {
-          browser->GoBack();
-        } else if (LOWORD(wparam) == kForwardButtonId &&
-                   browser->CanGoForward()) {
-          browser->GoForward();
-        } else if (LOWORD(wparam) == kReloadButtonId) {
-          if (browser->IsLoading()) browser->GetHost()->StopLoad();
-          else browser->Reload();
-        }
-        return 0;
+      auto browser = g_handler->GetActiveBrowser();
+      if (!browser) return 0;
+      if (command == kBackButtonId && browser->CanGoBack()) browser->GoBack();
+      else if (command == kForwardButtonId && browser->CanGoForward()) browser->GoForward();
+      else if (command == kReloadButtonId) {
+        if (browser->IsLoading()) browser->GetHost()->StopLoad();
+        else browser->Reload();
       }
-      break;
+      return 0;
+    }
     case kAddressChangedMessage: {
-      std::unique_ptr<std::wstring> address(
-          reinterpret_cast<std::wstring*>(lparam));
+      std::unique_ptr<std::wstring> address(reinterpret_cast<std::wstring*>(lparam));
       if (address && g_address_bar) SetWindowTextW(g_address_bar, address->c_str());
       return 0;
     }
     case kTitleChangedMessage: {
-      std::unique_ptr<std::wstring> title(
-          reinterpret_cast<std::wstring*>(lparam));
+      std::unique_ptr<std::wstring> title(reinterpret_cast<std::wstring*>(lparam));
       if (title) {
         const std::wstring caption =
             title->empty() ? L"BrowserCtrl" : *title + L" - BrowserCtrl";
@@ -213,22 +289,37 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
       return 0;
     }
     case kBrowserCreatedMessage:
+    case kTabsChangedMessage:
       ResizeControls(window);
       return 0;
+    case kActiveTabChangedMessage: {
+      if (g_handler) {
+        auto browser = g_handler->GetActiveBrowser();
+        if (browser) {
+          const std::wstring url = browser->GetMainFrame()->GetURL().ToWString();
+          SetWindowTextW(g_address_bar, url.c_str());
+          const std::wstring title = browser->GetMainFrame()->GetName().ToWString();
+          (void)title;
+        }
+      }
+      RefreshTabButtons(window);
+      return 0;
+    }
     case kNavigationStateMessage: {
       const WPARAM state = wparam;
       EnableWindow(g_back_button, (state & 2u) != 0);
       EnableWindow(g_forward_button, (state & 4u) != 0);
       SetWindowTextW(g_reload_button, (state & 1u) ? L"Stop" : L"Reload");
+      RefreshTabButtons(window);
       return 0;
     }
+    case kAllTabsClosedMessage:
+      DestroyWindow(window);
+      return 0;
     case WM_CLOSE:
       if (g_handler && !g_handler->IsClosing()) {
-        auto browser = g_handler->GetBrowser();
-        if (browser) {
-          browser->GetHost()->CloseBrowser(false);
-          return 0;
-        }
+        g_handler->CloseAllTabs();
+        return 0;
       }
       break;
     case WM_DESTROY:
@@ -240,6 +331,9 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
 }  // namespace
 
 HWND CreateMainWindow(HINSTANCE instance) {
+  INITCOMMONCONTROLSEX controls{sizeof(controls), ICC_STANDARD_CLASSES};
+  InitCommonControlsEx(&controls);
+
   WNDCLASSEXW window_class{};
   window_class.cbSize = sizeof(window_class);
   window_class.lpfnWndProc = WindowProc;
@@ -252,7 +346,7 @@ HWND CreateMainWindow(HINSTANCE instance) {
 
   return CreateWindowExW(
       0, kWindowClass, L"BrowserCtrl", WS_OVERLAPPEDWINDOW,
-      CW_USEDEFAULT, CW_USEDEFAULT, 1200, 800,
+      CW_USEDEFAULT, CW_USEDEFAULT, 1280, 840,
       nullptr, nullptr, instance, nullptr);
 }
 
