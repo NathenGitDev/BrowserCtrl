@@ -24,8 +24,9 @@ bool ContainsReparsePoint(const fs::path& root) {
   for (; !error && it != end; it.increment(error)) {
     const auto status = it->symlink_status(error);
     if (error) return true;
-    if (fs::is_symlink(status) ||
-        (GetFileAttributesW(it->path().c_str()) & FILE_ATTRIBUTE_REPARSE_POINT)) {
+    const DWORD attributes = GetFileAttributesW(it->path().c_str());
+    if (fs::is_symlink(status) || attributes == INVALID_FILE_ATTRIBUTES ||
+        (attributes & FILE_ATTRIBUTE_REPARSE_POINT)) {
       return true;
     }
   }
@@ -62,7 +63,11 @@ bool ExtensionManager::DiscoverInstalled() {
        !error && it != end; it.increment(error)) {
     if (!it->is_directory(error) || error) continue;
     const fs::path path = it->path();
-    if (!HasManifest(path)) continue;
+    const DWORD attributes = GetFileAttributesW(path.c_str());
+    if (attributes == INVALID_FILE_ATTRIBUTES ||
+        (attributes & FILE_ATTRIBUTE_REPARSE_POINT) || !HasManifest(path)) {
+      continue;
+    }
 
     const bool enabled =
         !fs::exists(path / L".browserctrl-disabled", error) && !error;
@@ -133,8 +138,20 @@ bool ExtensionManager::SetEnabled(
 
 bool ExtensionManager::Remove(const std::wstring& extension_directory) {
   if (!IsManagedExtension(extension_directory)) return false;
+
+  // Move removed extensions outside the startup scan instead of deleting
+  // files that the running Chromium process may still have open.
+  const fs::path app_directory =
+      fs::path(extension_directory_).parent_path();
+  const fs::path removed_directory = app_directory / L"RemovedExtensions";
   std::error_code error;
-  fs::remove_all(fs::path(extension_directory), error);
+  fs::create_directories(removed_directory, error);
+  if (error) return false;
+
+  const fs::path source(extension_directory);
+  const fs::path destination = removed_directory / source.filename();
+  if (fs::exists(destination, error) || error) return false;
+  fs::rename(source, destination, error);
   if (error) return false;
   return DiscoverInstalled();
 }
