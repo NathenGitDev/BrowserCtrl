@@ -8,6 +8,12 @@ struct BrowserEntry {
   std::wstring url;
 };
 
+struct BrowserDownloadEntry {
+  std::wstring file_name;
+  std::wstring full_path;
+  std::wstring url;
+};
+
 class BrowserStore {
  public:
   BrowserStore();
@@ -19,6 +25,9 @@ class BrowserStore {
   std::vector<BrowserEntry> GetHistory(int limit = 100) const;
   void SaveSession(const std::vector<BrowserEntry>& tabs);
   std::vector<BrowserEntry> GetSession() const;
+  void AddDownload(const BrowserDownloadEntry& download);
+  std::vector<BrowserDownloadEntry> GetDownloads(int limit = 100) const;
+  void ClearDownloads();
 
  private:
   std::wstring profile_path_;
