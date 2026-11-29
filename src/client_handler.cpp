@@ -4,6 +4,7 @@ namespace {
 constexpr UINT kAddressChangedMessage = WM_APP + 1;
 constexpr UINT kTitleChangedMessage = WM_APP + 2;
 constexpr UINT kBrowserCreatedMessage = WM_APP + 3;
+constexpr UINT kNavigationStateMessage = WM_APP + 4;
 }
 
 void BrowserCtrlHandler::SetMainWindow(HWND window) {
@@ -31,7 +32,6 @@ void BrowserCtrlHandler::OnAfterCreated(CefRefPtr<CefBrowser> browser) {
 
 bool BrowserCtrlHandler::DoClose(CefRefPtr<CefBrowser> browser) {
   if (browser_ && browser_->IsSame(browser)) {
-    // The next WM_CLOSE is CEF's confirmation that the page allowed closing.
     is_closing_ = true;
   }
   return false;
@@ -74,8 +74,14 @@ void BrowserCtrlHandler::OnLoadingStateChange(CefRefPtr<CefBrowser> browser,
                                                bool is_loading,
                                                bool can_go_back,
                                                bool can_go_forward) {
-  // Navigation state is exposed here for toolbar enable/disable handling.
-  // The UI can be updated in a later step without touching CEF from another thread.
+  if (!main_window_) {
+    return;
+  }
+
+  const WPARAM state = (is_loading ? 1u : 0u) |
+                       (can_go_back ? 2u : 0u) |
+                       (can_go_forward ? 4u : 0u);
+  PostMessageW(main_window_, kNavigationStateMessage, state, 0);
 }
 
 CefRefPtr<CefBrowser> BrowserCtrlHandler::GetBrowser() const {
