@@ -28,6 +28,7 @@ class BrowserCtrlHandler final : public CefClient,
   void ActivateTab(int identifier);
   void CloseTab(int identifier);
   void CloseAllTabs();
+  void ResizeBrowsers(int width, int height);
   CefRefPtr<CefBrowser> GetActiveBrowser() const;
   std::vector<BrowserTabInfo> GetTabs() const;
   bool IsClosing() const;
