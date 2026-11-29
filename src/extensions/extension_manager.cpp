@@ -45,6 +45,19 @@ bool IsSafeExtensionName(const fs::path& name) {
   return value.find_first_of(L"\\/:") == std::wstring::npos;
 }
 
+bool IsWithinDirectory(const fs::path& candidate, const fs::path& parent) {
+  std::error_code error;
+  const std::wstring candidate_path = fs::weakly_canonical(candidate, error).wstring();
+  if (error) return true;
+  const std::wstring parent_path = fs::weakly_canonical(parent, error).wstring();
+  if (error || candidate_path.size() < parent_path.size()) return true;
+  if (_wcsnicmp(candidate_path.c_str(), parent_path.c_str(),
+                parent_path.size()) != 0) return false;
+  return candidate_path.size() == parent_path.size() ||
+         candidate_path[parent_path.size()] == L'\\' ||
+         candidate_path[parent_path.size()] == L'/';
+}
+
 }  // namespace
 
 bool ExtensionManager::DiscoverInstalled() {
@@ -108,6 +121,7 @@ bool ExtensionManager::InstallFromDirectory(
   }
 
   if (extension_directory_.empty() && !DiscoverInstalled()) return false;
+  if (IsWithinDirectory(source, fs::path(extension_directory_))) return false;
   const fs::path destination =
       fs::path(extension_directory_) / source.filename();
   if (fs::exists(destination, error) || error) return false;
