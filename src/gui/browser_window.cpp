@@ -10,6 +10,7 @@
 #include "include/cef_browser.h"
 #include "include/cef_parser.h"
 #include "client_handler.h"
+#include "profile/browser_store.h"
 
 namespace BrowserCtrl::GUI {
 namespace {
@@ -21,6 +22,10 @@ constexpr int kAddressBarId = 1004;
 constexpr int kGoButtonId = 1005;
 constexpr int kNewTabButtonId = 1006;
 constexpr int kCloseTabButtonId = 1007;
+constexpr int kBookmarkButtonId = 1008;
+constexpr int kHistoryButtonId = 1009;
+constexpr int kBookmarkMenuBase = 4000;
+constexpr int kHistoryMenuBase = 5000;
 constexpr int kTabButtonBaseId = 2000;
 constexpr int kTabBarHeight = 34;
 constexpr int kToolbarHeight = 42;
@@ -41,6 +46,10 @@ HWND g_address_bar = nullptr;
 HWND g_go_button = nullptr;
 HWND g_new_tab_button = nullptr;
 HWND g_close_tab_button = nullptr;
+HWND g_bookmark_button = nullptr;
+HWND g_history_button = nullptr;
+BrowserStore* g_store = nullptr;
+std::vector<BrowserEntry> g_menu_entries;
 std::vector<HWND> g_tab_buttons;
 BrowserCtrlHandler* g_handler = nullptr;
 
@@ -140,6 +149,30 @@ void RefreshTabButtons(HWND window) {
   }
 }
 
+void ShowEntryMenu(HWND window, bool bookmarks) {
+  if (!g_store) return;
+  g_menu_entries = bookmarks ? g_store->GetBookmarks() : g_store->GetHistory(30);
+  const int command_base = bookmarks ? kBookmarkMenuBase : kHistoryMenuBase;
+  HMENU menu = CreatePopupMenu();
+  if (!menu) return;
+  if (g_menu_entries.empty()) {
+    AppendMenuW(menu, MF_STRING | MF_GRAYED, 0,
+                bookmarks ? L"No bookmarks yet" : L"No history yet");
+  } else {
+    for (size_t i = 0; i < g_menu_entries.size(); ++i) {
+      std::wstring label = g_menu_entries[i].title.empty()
+          ? g_menu_entries[i].url : g_menu_entries[i].title;
+      if (label.size() > 64) label = label.substr(0, 61) + L"...";
+      AppendMenuW(menu, MF_STRING, command_base + i, label.c_str());
+    }
+  }
+  RECT rect{};
+  GetWindowRect(bookmarks ? g_bookmark_button : g_history_button, &rect);
+  TrackPopupMenu(menu, TPM_LEFTALIGN | TPM_TOPALIGN | TPM_RIGHTBUTTON,
+                 rect.left, rect.bottom, 0, window, nullptr);
+  DestroyMenu(menu);
+}
+
 void ResizeControls(HWND window) {
   RECT client{};
   GetClientRect(window, &client);
@@ -156,6 +189,11 @@ void ResizeControls(HWND window) {
   }
   if (g_go_button) MoveWindow(g_go_button, width - 92, kTabBarHeight + 8, 48, 26, TRUE);
   if (g_close_tab_button) MoveWindow(g_close_tab_button, width - 40, kTabBarHeight + 8, 32, 26, TRUE);
+  if (g_bookmark_button) MoveWindow(g_bookmark_button, width - 212, kTabBarHeight + 8, 62, 26, TRUE);
+  if (g_history_button) MoveWindow(g_history_button, width - 146, kTabBarHeight + 8, 62, 26, TRUE);
+  if (g_go_button) MoveWindow(g_go_button, width - 78, kTabBarHeight + 8, 36, 26, TRUE);
+  if (g_close_tab_button) MoveWindow(g_close_tab_button, width - 38, kTabBarHeight + 8, 30, 26, TRUE);
+  if (g_address_bar) MoveWindow(g_address_bar, 226, kTabBarHeight + 8, std::max(100, width - 446), 26, TRUE);
   if (g_new_tab_button) MoveWindow(g_new_tab_button, width - 42, 3, 36, 28, TRUE);
 
   if (g_handler) {
@@ -217,6 +255,16 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
           740, 42, 48, 26, window,
           reinterpret_cast<HMENU>(static_cast<INT_PTR>(kGoButtonId)),
           GetModuleHandleW(nullptr), nullptr);
+      g_bookmark_button = CreateWindowExW(
+          0, L"BUTTON", L"Bookmark", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+          0, 42, 62, 26, window,
+          reinterpret_cast<HMENU>(static_cast<INT_PTR>(kBookmarkButtonId)),
+          GetModuleHandleW(nullptr), nullptr);
+      g_history_button = CreateWindowExW(
+          0, L"BUTTON", L"History", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+          0, 42, 62, 26, window,
+          reinterpret_cast<HMENU>(static_cast<INT_PTR>(kHistoryButtonId)),
+          GetModuleHandleW(nullptr), nullptr);
       g_close_tab_button = CreateWindowExW(
           0, L"BUTTON", L"Close tab", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
           792, 42, 32, 26, window,
@@ -224,7 +272,7 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
           GetModuleHandleW(nullptr), nullptr);
       if (!g_new_tab_button || !g_back_button || !g_forward_button ||
           !g_reload_button || !g_address_bar || !g_go_button ||
-          !g_close_tab_button) return -1;
+          !g_close_tab_button || !g_bookmark_button || !g_history_button) return -1;
       SetWindowSubclass(g_address_bar, AddressBarSubclassProc, 1, 0);
       return 0;
     }
@@ -250,6 +298,39 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
         if (active) g_handler->CloseTab(active->GetIdentifier());
         return 0;
       }
+      if (command >= kBookmarkMenuBase &&
+          command < kBookmarkMenuBase + static_cast<int>(g_menu_entries.size())) {
+        const size_t index = static_cast<size_t>(command - kBookmarkMenuBase);
+        if (index < g_menu_entries.size()) {
+          auto active = g_handler->GetActiveBrowser();
+          if (active) active->GetMainFrame()->LoadURL(ToUtf8(g_menu_entries[index].url));
+        }
+        return 0;
+      }
+      if (command >= kHistoryMenuBase &&
+          command < kHistoryMenuBase + static_cast<int>(g_menu_entries.size())) {
+        const size_t index = static_cast<size_t>(command - kHistoryMenuBase);
+        if (index < g_menu_entries.size()) {
+          auto active = g_handler->GetActiveBrowser();
+          if (active) active->GetMainFrame()->LoadURL(ToUtf8(g_menu_entries[index].url));
+        }
+        return 0;
+      }
+      if (command == kBookmarkButtonId) {
+        auto active = g_handler->GetActiveBrowser();
+        if (active && g_store) {
+          std::wstring title;
+          for (const auto& tab : g_handler->GetTabs())
+            if (tab.identifier == active->GetIdentifier()) title = tab.title;
+          g_store->AddBookmark(active->GetMainFrame()->GetURL().ToWString(), title);
+          ShowEntryMenu(window, true);
+        }
+        return 0;
+      }
+      if (command == kHistoryButtonId) {
+        ShowEntryMenu(window, false);
+        return 0;
+      }
       if (command == kGoButtonId) {
         NavigateToAddress();
         return 0;
@@ -266,12 +347,25 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
     }
     case kAddressChangedMessage: {
       std::unique_ptr<std::wstring> address(reinterpret_cast<std::wstring*>(lparam));
-      if (address && g_address_bar) SetWindowTextW(g_address_bar, address->c_str());
+      if (address && g_address_bar) {
+        SetWindowTextW(g_address_bar, address->c_str());
+        if (g_store && g_handler) {
+          auto active = g_handler->GetActiveBrowser();
+          std::wstring title;
+          if (active) for (const auto& tab : g_handler->GetTabs())
+            if (tab.identifier == active->GetIdentifier()) title = tab.title;
+          g_store->AddHistory(*address, title);
+        }
+      }
       return 0;
     }
     case kTitleChangedMessage: {
       std::unique_ptr<std::wstring> title(reinterpret_cast<std::wstring*>(lparam));
       if (title) {
+        if (g_store && g_handler) {
+          auto active = g_handler->GetActiveBrowser();
+          if (active) g_store->AddHistory(active->GetMainFrame()->GetURL().ToWString(), *title);
+        }
         const std::wstring caption =
             title->empty() ? L"BrowserCtrl" : *title + L" - BrowserCtrl";
         SetWindowTextW(window, caption.c_str());
@@ -349,5 +443,9 @@ HWND CreateMainWindow(HINSTANCE instance) {
 
 void SetBrowserHandler(BrowserCtrlHandler* handler) {
   g_handler = handler;
+}
+
+void SetBrowserStore(BrowserStore* store) {
+  g_store = store;
 }
 }  // namespace BrowserCtrl::GUI
