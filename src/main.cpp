@@ -14,10 +14,14 @@ int APIENTRY wWinMain(HINSTANCE instance, HINSTANCE, wchar_t*, int show_command)
   const int exit_code = CefExecuteProcess(main_args, app, nullptr);
   if (exit_code >= 0) return exit_code;
 
+  BrowserStore store;
+
   CefSettings settings;
   // Development scaffold only: enable the Chromium sandbox before release.
   settings.no_sandbox = true;
   settings.multi_threaded_message_loop = false;
+  settings.persist_session_cookies = true;
+  CefString(&settings.cache_path).FromWString(store.GetCachePath());
   CefString(&settings.browser_subprocess_path).FromWString(L"");
 
   if (!CefInitialize(main_args, settings, app, nullptr)) return 1;
@@ -28,7 +32,6 @@ int APIENTRY wWinMain(HINSTANCE instance, HINSTANCE, wchar_t*, int show_command)
     return 1;
   }
 
-  BrowserStore store;
   BrowserCtrl::GUI::SetBrowserStore(&store);
 
   CefRefPtr<BrowserCtrlHandler> handler(new BrowserCtrlHandler());
