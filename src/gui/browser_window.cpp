@@ -709,13 +709,15 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
     }
     case kAddressChangedMessage: {
       std::unique_ptr<std::wstring> address(reinterpret_cast<std::wstring*>(lparam));
-      if (address && g_address_bar) {
-        SetWindowTextW(g_address_bar, address->c_str());
-        if (g_store && g_handler) {
-          auto active = g_handler->GetActiveBrowser();
+      if (address && g_handler) {
+        const int source_id = static_cast<int>(wparam);
+        auto active = g_handler->GetActiveBrowser();
+        if (!active || active->GetIdentifier() != source_id) return 0;
+        if (g_address_bar) SetWindowTextW(g_address_bar, address->c_str());
+        if (g_store) {
           std::wstring title;
-          if (active) for (const auto& tab : g_handler->GetTabs())
-            if (tab.identifier == active->GetIdentifier()) title = tab.title;
+          for (const auto& tab : g_handler->GetTabs())
+            if (tab.identifier == source_id) title = tab.title;
           g_store->AddHistory(*address, title);
         }
       }
@@ -723,11 +725,12 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
     }
     case kTitleChangedMessage: {
       std::unique_ptr<std::wstring> title(reinterpret_cast<std::wstring*>(lparam));
-      if (title) {
-        if (g_store && g_handler) {
-          auto active = g_handler->GetActiveBrowser();
-          if (active) g_store->AddHistory(active->GetMainFrame()->GetURL().ToWString(), *title);
-        }
+      if (title && g_handler) {
+        const int source_id = static_cast<int>(wparam);
+        auto active = g_handler->GetActiveBrowser();
+        if (!active || active->GetIdentifier() != source_id) return 0;
+        if (g_store)
+          g_store->AddHistory(active->GetMainFrame()->GetURL().ToWString(), *title);
         const std::wstring caption =
             title->empty() ? L"BrowserCtrl" : *title + L" - BrowserCtrl";
         SetWindowTextW(window, caption.c_str());
@@ -834,7 +837,6 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
       return 0;
     case WM_CLOSE:
       if (g_handler) {
-        if (g_handler->ConsumeCefCloseNotification()) return 0;
         if (g_handler->HasOpenTabs()) {
           if (!g_handler->IsClosing()) {
             SaveCurrentSession();
