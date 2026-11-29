@@ -8,6 +8,8 @@ BrowserCtrl is an experimental native Windows browser built with **C++ and Chrom
 - Popup windows are redirected into managed tabs
 - Omnibox supports URLs, hostnames, localhost ports, and search queries
 - Back, forward, reload, and stop controls
+- Find-in-page with previous/next match navigation (Ctrl+F)
+- Page zoom controls with reset to 100% (Ctrl++, Ctrl+-, Ctrl+0)
 - Page title and address synchronization
 - Keyboard shortcuts: Ctrl+L, Ctrl+T, Ctrl+W, Ctrl+R, F5, Ctrl+Tab, Ctrl+Shift+Tab, Ctrl+1 through Ctrl+9, Alt+Left, and Alt+Right
 - Bookmark storage and a bookmarks menu
@@ -22,6 +24,9 @@ BrowserCtrl is an experimental native Windows browser built with **C++ and Chrom
 | Shortcut | Action |
 |---|---|
 | Ctrl+L | Focus and select the address bar |
+| Ctrl+F | Focus find-in-page |
+| Ctrl++ / Ctrl+- | Zoom in / out |
+| Ctrl+0 | Reset zoom to 100% |
 | Ctrl+T | Open a blank tab |
 | Ctrl+W | Close the active tab |
 | Ctrl+R / F5 | Reload |
