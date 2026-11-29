@@ -2,6 +2,7 @@
 
 #include "include/cef_browser.h"
 #include "include/cef_download_handler.h"
+#include "include/internal/cef_types_runtime.h"
 #include "privacy/privacy_context.h"
 #include "engine/browser_layout.h"
 
