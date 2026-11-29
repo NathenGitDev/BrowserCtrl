@@ -9,8 +9,12 @@
 #include "extensions/extension_manager.h"
 
 int APIENTRY wWinMain(HINSTANCE instance, HINSTANCE, wchar_t*, int show_command) {
+  BrowserCtrl::Extensions::ExtensionManager extension_manager;
+  extension_manager.DiscoverInstalled();
+
   CefMainArgs main_args(instance);
-  CefRefPtr<BrowserCtrlApp> app(new BrowserCtrlApp);
+  CefRefPtr<BrowserCtrlApp> app(
+      new BrowserCtrlApp(extension_manager.GetLoadExtensionArgument()));
 
   const int exit_code = CefExecuteProcess(main_args, app, nullptr);
   if (exit_code >= 0) return exit_code;
@@ -20,17 +24,13 @@ int APIENTRY wWinMain(HINSTANCE instance, HINSTANCE, wchar_t*, int show_command)
   CefSettings settings;
   // Development scaffold only: enable the Chromium sandbox before release.
   settings.no_sandbox = true;
+  settings.chrome_runtime = true;
   settings.multi_threaded_message_loop = false;
   settings.persist_session_cookies = true;
   CefString(&settings.cache_path).FromWString(store.GetCachePath());
   CefString(&settings.browser_subprocess_path).FromWString(L"");
 
   if (!CefInitialize(main_args, settings, app, nullptr)) return 1;
-
-  // Keep the manager alive until CEF shuts down; extensions load into the
-  // persistent global request context, never into private contexts.
-  BrowserCtrl::Extensions::ExtensionManager extension_manager;
-  extension_manager.LoadInstalled(CefRequestContext::GetGlobalContext());
 
   HWND main_window = BrowserCtrl::GUI::CreateMainWindow(instance);
   if (!main_window) {
