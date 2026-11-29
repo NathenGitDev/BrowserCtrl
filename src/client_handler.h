@@ -130,6 +130,7 @@ class BrowserCtrlHandler final : public CefClient,
   std::vector<DownloadRecord> downloads_;
   int active_identifier_ = -1;
   bool closing_all_ = false;
+  size_t pending_creations_ = 0;
 
   IMPLEMENT_REFCOUNTING(BrowserCtrlHandler);
 };
