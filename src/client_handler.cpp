@@ -73,6 +73,7 @@ bool BrowserCtrlHandler::CreateTab(
                      [](const Tab& tab) { return tab.is_private; })) {
       private_context_ = nullptr;
     }
+    MaybeNotifyAllTabsClosed();
     return false;
   }
   return true;
@@ -109,15 +110,11 @@ void BrowserCtrlHandler::ResizeBrowsers(int width, int height) {
 }
 
 void BrowserCtrlHandler::CloseAllTabs() {
-  if (tabs_.empty() && pending_creations_ == 0) {
-    closing_all_ = true;
-    if (main_window_) PostMessageW(main_window_, kAllTabsClosedMessage, 0, 0);
-    return;
-  }
   closing_all_ = true;
   for (auto& tab : tabs_) {
     if (tab.browser) tab.browser->GetHost()->CloseBrowser(false);
   }
+  MaybeNotifyAllTabsClosed();
 }
 
 CefRefPtr<CefBrowser> BrowserCtrlHandler::GetActiveBrowser() const {
@@ -199,6 +196,15 @@ void BrowserCtrlHandler::ClearFinishedDownloads() {
 
 void BrowserCtrlHandler::NotifyDownloadsChanged() {
   if (main_window_) PostMessageW(main_window_, kDownloadsChangedMessage, 0, 0);
+}
+
+void BrowserCtrlHandler::MaybeNotifyAllTabsClosed() {
+  if (!closing_all_ || !tabs_.empty() || pending_creations_ != 0 ||
+      close_notification_posted_ || !main_window_) {
+    return;
+  }
+  close_notification_posted_ = true;
+  PostMessageW(main_window_, kAllTabsClosedMessage, 0, 0);
 }
 
 BrowserCtrlHandler::Tab* BrowserCtrlHandler::FindTab(int identifier) {
@@ -382,7 +388,10 @@ bool BrowserCtrlHandler::OnPreKeyEvent(CefRefPtr<CefBrowser> browser,
 
 void BrowserCtrlHandler::OnAfterCreated(CefRefPtr<CefBrowser> browser) {
   if (pending_creations_ > 0) --pending_creations_;
-  if (!browser) return;
+  if (!browser) {
+    MaybeNotifyAllTabsClosed();
+    return;
+  }
 
   Tab tab;
   tab.browser = browser;
@@ -434,9 +443,7 @@ void BrowserCtrlHandler::OnBeforeClose(CefRefPtr<CefBrowser> browser) {
   NotifyTabsChanged();
   NotifyActiveTabChanged();
 
-  if (tabs_.empty() && pending_creations_ == 0 && closing_all_ && main_window_) {
-    PostMessageW(main_window_, kAllTabsClosedMessage, 0, 0);
-  }
+  MaybeNotifyAllTabsClosed();
 }
 
 void BrowserCtrlHandler::OnAddressChange(CefRefPtr<CefBrowser> browser,
