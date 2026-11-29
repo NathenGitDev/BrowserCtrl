@@ -8,6 +8,7 @@
 #include "include/cef_display_handler.h"
 #include "include/cef_life_span_handler.h"
 #include "include/cef_load_handler.h"
+#include "include/cef_keyboard_handler.h"
 
 struct BrowserTabInfo {
   int identifier = -1;
@@ -19,7 +20,8 @@ struct BrowserTabInfo {
 class BrowserCtrlHandler final : public CefClient,
                                  public CefLifeSpanHandler,
                                  public CefDisplayHandler,
-                                 public CefLoadHandler {
+                                 public CefLoadHandler,
+                                 public CefKeyboardHandler {
  public:
   BrowserCtrlHandler() = default;
 
@@ -38,6 +40,11 @@ class BrowserCtrlHandler final : public CefClient,
   CefRefPtr<CefLifeSpanHandler> GetLifeSpanHandler() override;
   CefRefPtr<CefDisplayHandler> GetDisplayHandler() override;
   CefRefPtr<CefLoadHandler> GetLoadHandler() override;
+  CefRefPtr<CefKeyboardHandler> GetKeyboardHandler() override;
+  bool OnPreKeyEvent(CefRefPtr<CefBrowser> browser,
+                     const CefKeyEvent& event,
+                     CefEventHandle os_event,
+                     bool* is_keyboard_shortcut) override;
 
   void OnAfterCreated(CefRefPtr<CefBrowser> browser) override;
   bool DoClose(CefRefPtr<CefBrowser> browser) override;
