@@ -42,6 +42,9 @@ class RepositoryCheckTests(unittest.TestCase):
     def test_privacy_extension_and_engine_modules_are_wired(self):
         self.assertEqual(check_repo.check_feature_modules(), [])
 
+    def test_private_download_classification_survives_tab_close(self):
+        self.assertEqual(check_repo.check_download_privacy_guards(), [])
+
 
 if __name__ == "__main__":
     unittest.main()
