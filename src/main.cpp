@@ -23,6 +23,7 @@ constexpr int kToolbarHeight = 42;
 constexpr UINT kAddressChangedMessage = WM_APP + 1;
 constexpr UINT kTitleChangedMessage = WM_APP + 2;
 constexpr UINT kBrowserCreatedMessage = WM_APP + 3;
+constexpr UINT kNavigationStateMessage = WM_APP + 4;
 
 HWND g_main_window = nullptr;
 HWND g_back_button = nullptr;
@@ -207,7 +208,11 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
                    browser->CanGoForward()) {
           browser->GoForward();
         } else if (LOWORD(wparam) == kReloadButtonId) {
-          browser->Reload();
+          if (browser->IsLoading()) {
+            browser->GetHost()->StopLoad();
+          } else {
+            browser->Reload();
+          }
         }
         return 0;
       }
@@ -236,6 +241,14 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
     case kBrowserCreatedMessage:
       ResizeControls(window);
       return 0;
+
+    case kNavigationStateMessage: {
+      const WPARAM state = wparam;
+      EnableWindow(g_back_button, (state & 2u) != 0);
+      EnableWindow(g_forward_button, (state & 4u) != 0);
+      SetWindowTextW(g_reload_button, (state & 1u) ? L"Stop" : L"Reload");
+      return 0;
+    }
 
     case WM_CLOSE:
       if (g_handler && !g_handler->IsClosing()) {
