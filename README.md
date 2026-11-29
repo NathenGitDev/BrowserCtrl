@@ -16,8 +16,8 @@ BrowserCtrl is an experimental native Windows browser built with **C++ and Chrom
 - Browsing history storage and a history menu
 - Session restore for up to 50 open tabs
 - Persistent Chromium cache and session cookies
-- Persistent download history for the 100 most recent completed downloads
-- Native download manager with per-download progress, pause, resume, cancel, URL retry, open, show-in-folder, clear-finished actions, and persistent history for the 100 most recent completed downloads
+- Native download manager with per-download progress, pause, resume, cancel, URL retry, open, show-in-folder, and clear-finished actions
+- Persistent history for the 100 most recent completed downloads
 - Dedicated GUI and profile-storage modules
 
 ## Keyboard shortcuts
@@ -91,6 +91,6 @@ This includes the persistent Chromium cache, bookmarks, history, and the last op
 
 **This is still an early browser prototype, not a daily-driver browser and not ready to distribute.** The Chromium sandbox is currently disabled in startup configuration and must be correctly enabled and verified before release. Do not use this build for sensitive accounts or untrusted browsing.
 
-It does not yet include a polished settings page, password manager, extensions, sync, private browsing, site-permission controls, configurable download location, a complete bookmark/history management UI, or advanced download settings. Those are separate pieces of browser functionality still to build.
+It does not yet include a polished settings page, password manager, extensions, sync, private browsing, site-permission controls, configurable download location, a complete bookmark/history management UI, or advanced download settings. URL retry reuses the saved URL; it cannot recreate POST/form submissions or expired signed URLs. Those are separate pieces of browser functionality still to build.
 
 CEF and Chromium have their own license and notice requirements. Review the license files included with the CEF distribution before shipping BrowserCtrl.
