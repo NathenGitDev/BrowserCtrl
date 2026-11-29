@@ -333,7 +333,8 @@ bool BrowserCtrlHandler::OnPreKeyEvent(CefRefPtr<CefBrowser> browser,
   const bool shift = (event.modifiers & EVENTFLAG_SHIFT_DOWN) != 0;
   const bool alt = (event.modifiers & EVENTFLAG_ALT_DOWN) != 0;
   int action = 0;
-  if (control && event.windows_key_code == 'L') action = 1;
+  if (control && shift && event.windows_key_code == 'N') action = 24;
+  else if (control && event.windows_key_code == 'L') action = 1;
   else if (control && event.windows_key_code == 'T') action = 2;
   else if (control && event.windows_key_code == 'W') action = 3;
   else if (control && event.windows_key_code == 'R') action = 4;
