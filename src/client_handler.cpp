@@ -16,7 +16,6 @@ constexpr UINT kTabsChangedMessage = WM_APP + 5;
 constexpr UINT kActiveTabChangedMessage = WM_APP + 6;
 constexpr UINT kAllTabsClosedMessage = WM_APP + 7;
 constexpr UINT kBrowserShortcutMessage = WM_APP + 8;
-constexpr UINT kDownloadStatusMessage = WM_APP + 9;
 constexpr UINT kOpenPopupInTabMessage = WM_APP + 10;
 constexpr UINT kDownloadsChangedMessage = WM_APP + 11;
 constexpr int kToolbarHeight = 108;
@@ -300,6 +299,7 @@ bool BrowserCtrlHandler::OnPreKeyEvent(CefRefPtr<CefBrowser> browser,
   else if (control && event.windows_key_code == VK_OEM_PLUS) action = 20;
   else if (control && event.windows_key_code == VK_OEM_MINUS) action = 21;
   else if (control && event.windows_key_code == '0') action = 22;
+  else if (control && event.windows_key_code == 'J') action = 23;
   else if (control && event.windows_key_code == VK_TAB) action = shift ? 6 : 5;
   else if (alt && event.windows_key_code == VK_LEFT) action = 7;
   else if (alt && event.windows_key_code == VK_RIGHT) action = 8;
