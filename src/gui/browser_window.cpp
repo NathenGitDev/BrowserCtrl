@@ -1143,6 +1143,9 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
         if (browser) {
           const std::wstring url = browser->GetMainFrame()->GetURL().ToWString();
           SetWindowTextW(g_address_bar, url.c_str());
+          EnableWindow(g_back_button, browser->CanGoBack());
+          EnableWindow(g_forward_button, browser->CanGoForward());
+          SetWindowTextW(g_reload_button, browser->IsLoading() ? L"Stop" : L"Reload");
           const auto tabs = g_handler->GetTabs();
           for (const auto& tab : tabs) {
             if (tab.identifier == browser->GetIdentifier()) {
@@ -1158,6 +1161,10 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
       return 0;
     }
     case kNavigationStateMessage: {
+      if (!g_handler) return 0;
+      const auto active = g_handler->GetActiveBrowser();
+      if (!active || active->GetIdentifier() != static_cast<int>(lparam))
+        return 0;
       const WPARAM state = wparam;
       EnableWindow(g_back_button, (state & 2u) != 0);
       EnableWindow(g_forward_button, (state & 4u) != 0);
