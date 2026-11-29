@@ -32,6 +32,7 @@ add_executable(BrowserCtrl WIN32
   src/gui/browser_window.cpp
   src/client_app.cpp
   src/client_handler.cpp
+  src/profile/browser_store.cpp
 )
 
 target_compile_features(BrowserCtrl PRIVATE cxx_std_17)
@@ -53,6 +54,7 @@ target_link_libraries(BrowserCtrl PRIVATE
   comctl32
   shlwapi
   rpcrt4
+  shell32
 )
 
 if(DEFINED CEF_STANDARD_LIBS)
