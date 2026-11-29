@@ -116,3 +116,18 @@ std::vector<BrowserEntry> BrowserStore::GetHistory(int limit) const {
   }
   return entries;
 }
+
+
+void BrowserStore::SaveSession(const std::vector<BrowserEntry>& tabs) {
+  if (profile_path_.empty()) return;
+  const size_t count = std::min<size_t>(tabs.size(), 50);
+  WritePrivateProfileStringW(L"Session", L"count",
+      std::to_wstring(count).c_str(), profile_path_.c_str());
+  for (size_t i = 0; i < count; ++i) {
+    WriteEntry(L"Session", static_cast<int>(i), tabs[i]);
+  }
+}
+
+std::vector<BrowserEntry> BrowserStore::GetSession() const {
+  return ReadEntries(L"Session", 50);
+}
