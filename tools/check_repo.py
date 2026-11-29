@@ -108,8 +108,8 @@ def check_feature_modules(root=ROOT):
     handler_source = (root / "src/client_handler.cpp").read_text(encoding="utf-8")
     if "AppendSwitchWithValue" not in app or "load-extension" not in app:
         errors.append("CEF startup must pass discovered extensions to Chromium")
-    if "chrome_runtime = true" not in main or "CEF_RUNTIME_STYLE_CHROME" not in handler_source:
-        errors.append("extensions require the Chrome runtime and Chrome browser style")
+    if "CEF_RUNTIME_STYLE_CHROME" not in handler_source or "chrome_runtime" in main:
+        errors.append("extensions require Chrome-style browser windows without obsolete runtime settings")
     if "GetBrowserContentBounds" not in layout or "GetBrowserContentBounds" not in handler:
         errors.append("browser creation and resizing must share engine layout bounds")
     if "is_private" not in gui or "IsPrivateTab" not in gui:
