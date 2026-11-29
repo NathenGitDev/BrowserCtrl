@@ -105,9 +105,9 @@ std::string ToUtf8(const std::wstring& value) {
 
 bool ShouldSearch(const std::wstring& address) {
   if (HasUriScheme(address)) return false;
-  if (address.find_first_of(L\" \\t\\r\\n\") != std::wstring::npos) return true;
-  if (address.rfind(L\"localhost\", 0) == 0) return false;
-  if (address.find_first_of(L\".:/?#[]\") == std::wstring::npos) return true;
+  if (address.find_first_of(L" \t\r\n") != std::wstring::npos) return true;
+  if (address.rfind(L"localhost", 0) == 0) return false;
+  if (address.find_first_of(L".:/?#[]") == std::wstring::npos) return true;
   return false;
 }
 
@@ -115,10 +115,14 @@ void NavigateToAddress() {
   if (!g_handler) return;
   auto browser = g_handler->GetActiveBrowser();
   if (!browser) return;
-  std::wstring address = ReadAddressBar();
-  if (address.empty()) return;
 
-  if (address.find_first_of(L" \t\r\n") != std::wstring::npos) {
+  std::wstring address = ReadAddressBar();
+  const size_t first = address.find_first_not_of(L" \t\r\n");
+  if (first == std::wstring::npos) return;
+  const size_t last = address.find_last_not_of(L" \t\r\n");
+  address = address.substr(first, last - first + 1);
+
+  if (ShouldSearch(address)) {
     const CefString encoded = CefURIEncode(ToUtf8(address), true);
     address = L"https://www.google.com/search?q=" + encoded.ToWString();
   } else if (!HasUriScheme(address)) {
