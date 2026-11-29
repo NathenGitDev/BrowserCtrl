@@ -2,6 +2,8 @@
 
 #include <commctrl.h>
 #include <shellapi.h>
+#include <shlobj.h>
+#include <objbase.h>
 
 #include <algorithm>
 #include <memory>
@@ -12,12 +14,14 @@
 #include "include/cef_parser.h"
 #include "client_handler.h"
 #include "profile/browser_store.h"
+#include "extensions/extension_manager.h"
 #include "engine/browser_layout.h"
 
 namespace BrowserCtrl::GUI {
 namespace {
 constexpr wchar_t kWindowClass[] = L"BrowserCtrlWindow";
 constexpr wchar_t kDownloadsWindowClass[] = L"BrowserCtrlDownloadsWindow";
+constexpr wchar_t kExtensionsWindowClass[] = L"BrowserCtrlExtensionsWindow";
 constexpr int kBackButtonId = 1001;
 constexpr int kForwardButtonId = 1002;
 constexpr int kReloadButtonId = 1003;
@@ -29,6 +33,7 @@ constexpr int kBookmarkButtonId = 1008;
 constexpr int kHistoryButtonId = 1009;
 constexpr int kDownloadsButtonId = 1016;
 constexpr int kPrivateTabButtonId = 1017;
+constexpr int kExtensionsButtonId = 1018;
 constexpr int kFindEditId = 1010;
 constexpr int kFindPreviousId = 1011;
 constexpr int kFindNextId = 1012;
@@ -43,6 +48,11 @@ constexpr int kOpenDownloadId = 6105;
 constexpr int kShowDownloadFolderId = 6106;
 constexpr int kClearDownloadsId = 6107;
 constexpr int kRetryDownloadId = 6108;
+constexpr int kExtensionsListId = 6201;
+constexpr int kInstallExtensionId = 6202;
+constexpr int kToggleExtensionId = 6203;
+constexpr int kRemoveExtensionId = 6204;
+constexpr int kOpenExtensionFolderId = 6205;
 constexpr int kBookmarkMenuBase = 4000;
 constexpr int kHistoryMenuBase = 5000;
 constexpr int kTabButtonBaseId = 2000;
@@ -72,6 +82,10 @@ HWND g_bookmark_button = nullptr;
 HWND g_history_button = nullptr;
 HWND g_downloads_button = nullptr;
 HWND g_private_tab_button = nullptr;
+HWND g_extensions_button = nullptr;
+HWND g_extensions_window = nullptr;
+HWND g_extensions_list = nullptr;
+HWND g_extension_status = nullptr;
 HWND g_downloads_window = nullptr;
 HWND g_downloads_list = nullptr;
 HWND g_find_bar = nullptr;
@@ -82,6 +96,7 @@ HWND g_zoom_reset = nullptr;
 HWND g_zoom_in = nullptr;
 HWND g_status_bar = nullptr;
 BrowserStore* g_store = nullptr;
+BrowserCtrl::Extensions::ExtensionManager* g_extension_manager = nullptr;
 std::vector<BrowserEntry> g_menu_entries;
 std::vector<BrowserDownloadInfo> g_visible_downloads;
 std::vector<HWND> g_tab_buttons;
@@ -392,6 +407,192 @@ void ShowDownloadsWindow(HWND owner) {
   }
 }
 
+
+void RefreshExtensionsWindow() {
+  if (!g_extensions_list || !IsWindow(g_extensions_list) ||
+      !g_extension_manager) return;
+  SendMessageW(g_extensions_list, LB_RESETCONTENT, 0, 0);
+  for (const auto& extension : g_extension_manager->GetExtensions()) {
+    const std::wstring label = extension.name +
+        (extension.enabled ? L"  —  Enabled" : L"  —  Disabled");
+    SendMessageW(g_extensions_list, LB_ADDSTRING, 0,
+                 reinterpret_cast<LPARAM>(label.c_str()));
+  }
+  if (g_extension_status) {
+    SetWindowTextW(g_extension_status,
+        L"Changes are saved now. Restart BrowserCtrl to apply them.");
+  }
+  if (SendMessageW(g_extensions_list, LB_GETCOUNT, 0, 0) > 0)
+    SendMessageW(g_extensions_list, LB_SETCURSEL, 0, 0);
+}
+
+bool GetSelectedExtension(BrowserCtrl::Extensions::ExtensionInfo& result) {
+  if (!g_extensions_list || !g_extension_manager) return false;
+  const LRESULT selected =
+      SendMessageW(g_extensions_list, LB_GETCURSEL, 0, 0);
+  const auto& extensions = g_extension_manager->GetExtensions();
+  if (selected == LB_ERR ||
+      static_cast<size_t>(selected) >= extensions.size()) return false;
+  result = extensions[static_cast<size_t>(selected)];
+  return true;
+}
+
+bool BrowseForExtensionFolder(HWND owner, std::wstring& selected_path) {
+  BROWSEINFOW browse{};
+  browse.hwndOwner = owner;
+  browse.lpszTitle = L"Select an unpacked extension folder containing manifest.json";
+  browse.ulFlags = BIF_RETURNONLYFSDIRS | BIF_NEWDIALOGSTYLE;
+  PIDLIST_ABSOLUTE item = SHBrowseForFolderW(&browse);
+  if (!item) return false;
+  wchar_t path[MAX_PATH]{};
+  const bool selected = SHGetPathFromIDListW(item, path) != FALSE;
+  CoTaskMemFree(item);
+  if (!selected) return false;
+  selected_path = path;
+  return true;
+}
+
+LRESULT CALLBACK ExtensionsWindowProc(HWND window, UINT message,
+                                       WPARAM wparam, LPARAM lparam) {
+  switch (message) {
+    case WM_CREATE: {
+      g_extensions_list = CreateWindowExW(
+          WS_EX_CLIENTEDGE, L"LISTBOX", nullptr,
+          WS_CHILD | WS_VISIBLE | WS_VSCROLL | LBS_NOTIFY | LBS_NOINTEGRALHEIGHT,
+          8, 8, 680, 300, window,
+          reinterpret_cast<HMENU>(static_cast<INT_PTR>(kExtensionsListId)),
+          GetModuleHandleW(nullptr), nullptr);
+      CreateWindowExW(0, L"BUTTON", L"Install folder...",
+          WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON, 8, 320, 112, 28, window,
+          reinterpret_cast<HMENU>(static_cast<INT_PTR>(kInstallExtensionId)),
+          GetModuleHandleW(nullptr), nullptr);
+      CreateWindowExW(0, L"BUTTON", L"Enable / Disable",
+          WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON, 126, 320, 116, 28, window,
+          reinterpret_cast<HMENU>(static_cast<INT_PTR>(kToggleExtensionId)),
+          GetModuleHandleW(nullptr), nullptr);
+      CreateWindowExW(0, L"BUTTON", L"Remove",
+          WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON, 248, 320, 76, 28, window,
+          reinterpret_cast<HMENU>(static_cast<INT_PTR>(kRemoveExtensionId)),
+          GetModuleHandleW(nullptr), nullptr);
+      CreateWindowExW(0, L"BUTTON", L"Open folder",
+          WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON, 330, 320, 92, 28, window,
+          reinterpret_cast<HMENU>(static_cast<INT_PTR>(kOpenExtensionFolderId)),
+          GetModuleHandleW(nullptr), nullptr);
+      g_extension_status = CreateWindowExW(
+          0, L"STATIC", L"Changes require a restart.",
+          WS_CHILD | WS_VISIBLE | SS_LEFT, 8, 356, 680, 22, window,
+          nullptr, GetModuleHandleW(nullptr), nullptr);
+      if (!g_extensions_list || !g_extension_status) return -1;
+      RefreshExtensionsWindow();
+      return 0;
+    }
+    case WM_SIZE: {
+      const int width = LOWORD(lparam);
+      const int height = HIWORD(lparam);
+      if (g_extensions_list)
+        MoveWindow(g_extensions_list, 8, 8, std::max(100, width - 16),
+                   std::max(100, height - 88), TRUE);
+      if (g_extension_status)
+        MoveWindow(g_extension_status, 8, height - 28,
+                   std::max(100, width - 16), 22, TRUE);
+      const int y = std::max(116, height - 64);
+      const struct ButtonSpec { int id; int x; int width; } buttons[] = {
+          {kInstallExtensionId, 8, 112},
+          {kToggleExtensionId, 126, 116},
+          {kRemoveExtensionId, 248, 76},
+          {kOpenExtensionFolderId, 330, 92}};
+      for (const auto& spec : buttons) {
+        HWND button = GetDlgItem(window, spec.id);
+        if (button) MoveWindow(button, spec.x, y, spec.width, 28, TRUE);
+      }
+      return 0;
+    }
+    case WM_COMMAND: {
+      const int command = LOWORD(wparam);
+      if (command == kExtensionsListId && HIWORD(wparam) == LBN_SELCHANGE)
+        return 0;
+      if (!g_extension_manager) return 0;
+      if (command == kInstallExtensionId) {
+        std::wstring source;
+        if (BrowseForExtensionFolder(window, source)) {
+          if (!g_extension_manager->InstallFromDirectory(source)) {
+            MessageBoxW(window,
+                L"Could not install this folder. Select an unpacked extension "
+                L"with a root manifest.json and a unique folder name.",
+                L"Extension install failed", MB_OK | MB_ICONWARNING);
+          }
+          RefreshExtensionsWindow();
+        }
+        return 0;
+      }
+      BrowserCtrl::Extensions::ExtensionInfo selected;
+      if (command == kToggleExtensionId &&
+          GetSelectedExtension(selected)) {
+        if (!g_extension_manager->SetEnabled(selected.directory,
+                                             !selected.enabled)) {
+          MessageBoxW(window, L"Could not update this extension.",
+                      L"Extension manager", MB_OK | MB_ICONWARNING);
+        }
+        RefreshExtensionsWindow();
+      } else if (command == kRemoveExtensionId &&
+                 GetSelectedExtension(selected)) {
+        const int answer = MessageBoxW(
+            window,
+            L"Remove this extension from the active extension set? Its files "
+            L"will be moved aside until the browser is restarted.",
+            L"Remove extension", MB_YESNO | MB_ICONQUESTION);
+        if (answer == IDYES &&
+            !g_extension_manager->Remove(selected.directory)) {
+          MessageBoxW(window, L"Could not remove this extension.",
+                      L"Extension manager", MB_OK | MB_ICONWARNING);
+        }
+        RefreshExtensionsWindow();
+      } else if (command == kOpenExtensionFolderId &&
+                 GetSelectedExtension(selected)) {
+        ShellExecuteW(window, L"open", selected.directory.c_str(),
+                      nullptr, nullptr, SW_SHOWNORMAL);
+      }
+      return 0;
+    }
+    case WM_CLOSE:
+      ShowWindow(window, SW_HIDE);
+      return 0;
+    case WM_DESTROY:
+      g_extensions_window = nullptr;
+      g_extensions_list = nullptr;
+      g_extension_status = nullptr;
+      return 0;
+  }
+  return DefWindowProcW(window, message, wparam, lparam);
+}
+
+void ShowExtensionsWindow(HWND owner) {
+  if (g_extensions_window && IsWindow(g_extensions_window)) {
+    ShowWindow(g_extensions_window, SW_SHOW);
+    SetForegroundWindow(g_extensions_window);
+    RefreshExtensionsWindow();
+    return;
+  }
+  WNDCLASSEXW window_class{};
+  window_class.cbSize = sizeof(window_class);
+  window_class.lpfnWndProc = ExtensionsWindowProc;
+  window_class.hInstance = GetModuleHandleW(nullptr);
+  window_class.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+  window_class.hbrBackground = reinterpret_cast<HBRUSH>(COLOR_WINDOW + 1);
+  window_class.lpszClassName = kExtensionsWindowClass;
+  if (!RegisterClassExW(&window_class) &&
+      GetLastError() != ERROR_CLASS_ALREADY_EXISTS) return;
+  g_extensions_window = CreateWindowExW(
+      WS_EX_TOOLWINDOW, kExtensionsWindowClass,
+      L"BrowserCtrl — Extensions", WS_OVERLAPPEDWINDOW,
+      CW_USEDEFAULT, CW_USEDEFAULT, 720, 440,
+      owner, nullptr, GetModuleHandleW(nullptr), nullptr);
+  if (g_extensions_window) {
+    ShowWindow(g_extensions_window, SW_SHOW);
+    UpdateWindow(g_extensions_window);
+  }
+}
+
 void RefreshTabButtons(HWND window) {
   for (HWND button : g_tab_buttons) {
     if (button) DestroyWindow(button);
@@ -497,8 +698,9 @@ void ResizeControls(HWND window) {
   const int address_left = 226;
   if (g_address_bar) {
     MoveWindow(g_address_bar, address_left, kTabBarHeight + 8,
-               std::max(100, width - 644), 26, TRUE);
+               std::max(100, width - 740), 26, TRUE);
   }
+  if (g_extensions_button) MoveWindow(g_extensions_button, width - 494, kTabBarHeight + 8, 76, 26, TRUE);
   if (g_private_tab_button) MoveWindow(g_private_tab_button, width - 410, kTabBarHeight + 8, 76, 26, TRUE);
   if (g_bookmark_button) MoveWindow(g_bookmark_button, width - 326, kTabBarHeight + 8, 62, 26, TRUE);
   if (g_history_button) MoveWindow(g_history_button, width - 260, kTabBarHeight + 8, 62, 26, TRUE);
@@ -593,6 +795,11 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
           0, 42, 62, 26, window,
           reinterpret_cast<HMENU>(static_cast<INT_PTR>(kDownloadsButtonId)),
           GetModuleHandleW(nullptr), nullptr);
+      g_extensions_button = CreateWindowExW(
+          0, L"BUTTON", L"Extensions", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+          0, 42, 76, 26, window,
+          reinterpret_cast<HMENU>(static_cast<INT_PTR>(kExtensionsButtonId)),
+          GetModuleHandleW(nullptr), nullptr);
       g_private_tab_button = CreateWindowExW(
           0, L"BUTTON", L"Private", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
           0, 42, 76, 26, window,
@@ -637,7 +844,7 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
       if (!g_new_tab_button || !g_back_button || !g_forward_button ||
           !g_reload_button || !g_address_bar || !g_go_button ||
           !g_close_tab_button || !g_bookmark_button || !g_history_button ||
-          !g_downloads_button || !g_private_tab_button ||
+          !g_downloads_button || !g_private_tab_button || !g_extensions_button ||
           !g_find_bar || !g_find_previous || !g_find_next || !g_zoom_out ||
           !g_zoom_reset || !g_zoom_in || !g_status_bar) return -1;
       SetWindowSubclass(g_address_bar, AddressBarSubclassProc, 1, 0);
@@ -647,8 +854,12 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
       ResizeControls(window);
       return 0;
     case WM_COMMAND: {
-      if (!g_handler) return 0;
       const int command = LOWORD(wparam);
+      if (command == kExtensionsButtonId) {
+        ShowExtensionsWindow(window);
+        return 0;
+      }
+      if (!g_handler) return 0;
       if (command >= kTabButtonBaseId &&
           command < kTabButtonBaseId + static_cast<int>(g_tab_buttons.size())) {
         const auto tabs = g_handler->GetTabs();
