@@ -1,32 +1,49 @@
 # BrowserCtrl
 
-BrowserCtrl is an experimental native Windows browser built with **C++ and Chromium Embedded Framework (CEF)**. It does not use Electron or WebView2.
+BrowserCtrl is an experimental native Windows browser built with **C++ and Chromium Embedded Framework (CEF)**. The application UI is native Win32; web content is rendered by Chromium through CEF. It does not use Electron or WebView2.
 
-## Current features
+## Implemented browser features
 
-- Native Win32 application window
-- CEF single-executable subprocess startup
-- Embedded Chromium browser view
-- Address bar with URL entry and search queries
+- Multi-tab browsing with tab switching, creation, and closing
+- Popup windows are redirected into managed tabs
+- Omnibox supports URLs, hostnames, localhost ports, and search queries
 - Back, forward, reload, and stop controls
-- Address bar synchronization with the active page
-- Window title synchronization with the page title
-- Dedicated GUI module under src/gui for the browser window, toolbar, address bar, and interface event handling
-- CMake configuration with CEF runtime/resource staging
+- Page title and address synchronization
+- Keyboard shortcuts: Ctrl+L, Ctrl+T, Ctrl+W, Ctrl+R, F5, Ctrl+Tab, Ctrl+Shift+Tab, Ctrl+1 through Ctrl+9, Alt+Left, and Alt+Right
+- Bookmark storage and a bookmarks menu
+- Browsing history storage and a history menu
+- Session restore for up to 50 open tabs
+- Persistent Chromium cache and session cookies
+- CEF download save dialog and download progress in the status area
+- Dedicated GUI and profile-storage modules
+
+## Keyboard shortcuts
+
+| Shortcut | Action |
+|---|---|
+| Ctrl+L | Focus and select the address bar |
+| Ctrl+T | Open a blank tab |
+| Ctrl+W | Close the active tab |
+| Ctrl+R / F5 | Reload |
+| Ctrl+Tab | Next tab |
+| Ctrl+Shift+Tab | Previous tab |
+| Ctrl+1 ... Ctrl+9 | Select tab 1 ... 9 |
+| Alt+Left | Back |
+| Alt+Right | Forward |
 
 ## Requirements
 
 - Windows 10/11, 64-bit
 - Visual Studio 2022 with the Desktop development with C++ workload
 - CMake 3.21 or newer
-- A Windows x64 CEF binary distribution
+- A Windows x64 CEF Standard Distribution (CEF 136 or newer)
 
-CEF is not downloaded automatically. This avoids silently downloading a large Chromium distribution during configuration and lets you select the CEF version.
+CEF is not downloaded automatically. This lets you choose the CEF build compatible with your Visual Studio toolchain.
 
 ## Get CEF
 
-1. Open the [CEF downloads page](https://cef-builds.spotifycdn.com/index.html).
-2. Download a Windows 64-bit **Standard Distribution** archive compatible with your Visual Studio toolchain.
+1. Open the CEF downloads page: https://cef-builds.spotifycdn.com/index.html
+2. Download a Windows 64-bit Standard Distribution archive (CEF 136 or newer).
 3. Extract it outside this repository, for example to C:/dev/cef.
 4. Point CEF_ROOT at the extracted distribution root.
 
@@ -39,26 +56,34 @@ Run these commands from a Visual Studio Developer PowerShell or another terminal
     cmake -S . -B build -A x64 -DCEF_ROOT="C:/dev/cef"
     cmake --build build --config Release
 
-The CMake post-build step copies the selected CEF configuration and the shared Resources directory beside BrowserCtrl.exe.
+The CMake post-build step copies the selected CEF configuration and shared Resources directory beside BrowserCtrl.exe.
 
-## Security status
+## Profile data
 
-**This is a development prototype, not a browser to use as a daily driver or distribute.** The current startup configuration disables the Chromium sandbox to simplify early integration. The sandbox must be enabled and verified before a public or production release. Do not browse untrusted sites with an experimental build.
+The application stores its profile under:
 
-CEF and Chromium have their own license and notice requirements. Review the license files included with the CEF distribution before shipping BrowserCtrl.
+    %LOCALAPPDATA%/BrowserCtrl/
+
+This includes the persistent Chromium cache, bookmarks, history, and the last open tab session.
 
 ## Project layout
 
     BrowserCtrl/
     ├── CMakeLists.txt
     ├── README.md
-    ├── .gitignore
     └── src/
         ├── main.cpp
-        ├── client_app.h
-        ├── client_app.cpp
-        ├── client_handler.h
-        ├── client_handler.cpp
-        └── gui/
-            ├── browser_window.h
-            └── browser_window.cpp
+        ├── client_app.h/.cpp
+        ├── client_handler.h/.cpp
+        ├── gui/
+        │   └── browser_window.h/.cpp
+        └── profile/
+            └── browser_store.h/.cpp
+
+## Current limitations and security status
+
+**This is still an early browser prototype, not a daily-driver browser and not ready to distribute.** The Chromium sandbox is currently disabled in startup configuration and must be correctly enabled and verified before release. Do not use this build for sensitive accounts or untrusted browsing.
+
+It does not yet include a polished settings page, password manager, extensions, sync, private browsing, site-permission controls, a full download manager, or a complete bookmark/history management UI. Those are separate pieces of browser functionality still to build.
+
+CEF and Chromium have their own license and notice requirements. Review the license files included with the CEF distribution before shipping BrowserCtrl.
