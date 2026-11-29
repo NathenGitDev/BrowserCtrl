@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.21)
 
-project(BrowserCtrl VERSION 0.1.0 LANGUAGES CXX)
+project(BrowserCtrl VERSION 0.2.0 LANGUAGES CXX)
 
 if(NOT WIN32)
   message(FATAL_ERROR "BrowserCtrl currently supports Windows only.")
@@ -24,7 +24,7 @@ if(NOT EXISTS "${CEF_ROOT}/CMakeLists.txt" OR
     "CEF_ROOT does not look like a CEF binary distribution: ${CEF_ROOT}")
 endif()
 
-# CEF's own CMake project defines the libcef_dll_wrapper target.
+# The official CEF binary distribution supplies this project and wrapper target.
 add_subdirectory("${CEF_ROOT}" "${CMAKE_BINARY_DIR}/cef")
 
 add_executable(BrowserCtrl WIN32
@@ -50,9 +50,10 @@ target_link_libraries(BrowserCtrl PRIVATE
   libcef
   libcef_dll_wrapper
   comctl32
+  shlwapi
+  rpcrt4
 )
 
-# CEF distributions expose these variables through their CMake project.
 if(DEFINED CEF_STANDARD_LIBS)
   target_link_libraries(BrowserCtrl PRIVATE ${CEF_STANDARD_LIBS})
 endif()
@@ -60,3 +61,17 @@ endif()
 if(MSVC)
   target_compile_options(BrowserCtrl PRIVATE /W4 /permissive-)
 endif()
+
+# Stage the matching CEF runtime and shared resources beside the executable.
+add_custom_command(TARGET BrowserCtrl POST_BUILD
+  COMMAND "${CMAKE_COMMAND}" -E copy_directory
+          "${CEF_ROOT}/$<IF:$<CONFIG:Debug>,Debug,Release>"
+          "$<TARGET_FILE_DIR:BrowserCtrl>"
+  COMMAND "${CMAKE_COMMAND}" -E copy_directory
+          "${CEF_ROOT}/Resources"
+          "$<TARGET_FILE_DIR:BrowserCtrl>"
+  VERBATIM
+)
+
+set_property(TARGET BrowserCtrl PROPERTY
+  VS_DEBUGGER_WORKING_DIRECTORY "$<TARGET_FILE_DIR:BrowserCtrl>")
