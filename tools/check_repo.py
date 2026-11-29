@@ -124,8 +124,9 @@ def check_feature_modules(root=ROOT):
                      ".browserctrl-disabled", "RemovedExtensions"):
         if required not in extensions:
             errors.append(f"extension manager is missing management behavior: {required}")
-    if "ShowExtensionsWindow" not in gui or "kExtensionsButtonId" not in gui:
-        errors.append("browser UI must expose the extension manager")
+    if ("ShowExtensionsWindow" not in gui or "kExtensionsButtonId" not in gui
+            or "SetExtensionManager" not in gui or "SetExtensionManager" not in main):
+        errors.append("browser UI must expose and receive the extension manager")
     app = (root / "src/client_app.cpp").read_text(encoding="utf-8")
     main = (root / "src/main.cpp").read_text(encoding="utf-8")
     handler_source = (root / "src/client_handler.cpp").read_text(encoding="utf-8")
