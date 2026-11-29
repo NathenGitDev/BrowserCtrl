@@ -308,7 +308,18 @@ void BrowserCtrlHandler::OnDownloadUpdated(
     record->info.identifier = identifier;
   }
 
-  record->info.is_private = browser && IsPrivateTab(browser->GetIdentifier());
+  // Keep the privacy classification sticky across callbacks. A download can
+  // continue after its originating tab has been removed from tabs_. Inspect
+  // the browser's request context as well as the live tab list so a late
+  // callback cannot reclassify private activity as a normal download.
+  const auto request_context = browser
+      ? browser->GetHost()->GetRequestContext()
+      : nullptr;
+  const bool private_request_context = request_context &&
+      !request_context->IsGlobal() && request_context->GetCachePath().empty();
+  record->info.is_private = record->info.is_private ||
+      (browser && (IsPrivateTab(browser->GetIdentifier()) ||
+                   private_request_context));
   record->info.file_name = download_item->GetSuggestedFileName().ToWString();
   record->info.full_path = download_item->GetFullPath().ToWString();
   record->info.url = download_item->GetURL().ToWString();
