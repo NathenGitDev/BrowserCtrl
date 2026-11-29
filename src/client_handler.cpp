@@ -1,5 +1,7 @@
 #include "client_handler.h"
 
+#include "include/cef_browser.h"
+
 #include <algorithm>
 
 namespace {
@@ -30,8 +32,11 @@ bool BrowserCtrlHandler::CreateTab(const std::wstring& url) {
                   ? client.bottom - kToolbarHeight : 0));
 
   CefBrowserSettings settings;
-  return CefBrowserHost::CreateBrowser(
+  activate_next_created_tab_ = true;
+  const bool created = CefBrowserHost::CreateBrowser(
       window_info, this, CefString(url), settings, nullptr, nullptr);
+  if (!created) activate_next_created_tab_ = false;
+  return created;
 }
 
 void BrowserCtrlHandler::ActivateTab(int identifier) {
@@ -134,9 +139,10 @@ void BrowserCtrlHandler::OnAfterCreated(CefRefPtr<CefBrowser> browser) {
   tab.url = L"about:blank";
   tabs_.push_back(std::move(tab));
 
-  if (active_identifier_ == -1) {
+  if (active_identifier_ == -1 || activate_next_created_tab_) {
     active_identifier_ = browser->GetIdentifier();
   }
+  activate_next_created_tab_ = false;
   ShowActiveBrowser();
   NotifyTabsChanged();
   NotifyActiveTabChanged();
