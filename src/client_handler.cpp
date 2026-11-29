@@ -2,6 +2,8 @@
 
 #include "include/cef_browser.h"
 #include "include/cef_download_handler.h"
+#include "privacy/privacy_context.h"
+#include "engine/browser_layout.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -18,32 +20,45 @@ constexpr UINT kAllTabsClosedMessage = WM_APP + 7;
 constexpr UINT kBrowserShortcutMessage = WM_APP + 8;
 constexpr UINT kOpenPopupInTabMessage = WM_APP + 10;
 constexpr UINT kDownloadsChangedMessage = WM_APP + 11;
-constexpr int kToolbarHeight = 110;
 constexpr size_t kMaximumDownloadRecords = 100;
-constexpr int kStatusBarHeight = 24;
 }
 
 void BrowserCtrlHandler::SetMainWindow(HWND window) {
   main_window_ = window;
 }
 
-bool BrowserCtrlHandler::CreateTab(const std::wstring& url) {
+bool BrowserCtrlHandler::CreateTab(const std::wstring& url, bool private_mode) {
+  CefRefPtr<CefRequestContext> context;
+  if (private_mode) {
+    context = BrowserCtrl::Privacy::CreatePrivateRequestContext();
+    if (!context) return false;
+  }
+  return CreateTab(url, context, private_mode);
+}
+
+bool BrowserCtrlHandler::CreateTab(
+    const std::wstring& url,
+    CefRefPtr<CefRequestContext> request_context,
+    bool private_mode) {
   if (!main_window_ || closing_all_) return false;
 
   RECT client{};
   GetClientRect(main_window_, &client);
+  const RECT bounds = BrowserCtrl::Engine::GetBrowserContentBounds(client);
   CefWindowInfo window_info;
   window_info.SetAsChild(
       main_window_,
-      CefRect(0, kToolbarHeight, client.right,
-              std::max(0, client.bottom - kToolbarHeight - kStatusBarHeight)));
+      CefRect(bounds.left, bounds.top, bounds.right - bounds.left,
+              bounds.bottom - bounds.top));
 
   CefBrowserSettings settings;
+  ++pending_creations_;
   if (!CefBrowserHost::CreateBrowser(
-          window_info, this, CefString(url), settings, nullptr, nullptr)) {
+          window_info, this, CefString(url), settings, nullptr,
+          request_context)) {
+    --pending_creations_;
     return false;
   }
-  ++pending_creations_;
   return true;
 }
 
@@ -67,7 +82,12 @@ void BrowserCtrlHandler::ResizeBrowsers(int width, int height) {
   for (auto& tab : tabs_) {
     if (!tab.browser) continue;
     HWND child = tab.browser->GetHost()->GetWindowHandle();
-    if (child) MoveWindow(child, 0, kToolbarHeight, width, height, TRUE);
+    if (child) {
+      RECT client{};
+      GetClientRect(main_window_, &client);
+      const RECT bounds = BrowserCtrl::Engine::GetBrowserContentBounds(client);
+      MoveWindow(child, bounds.left, bounds.top, width, height, TRUE);
+    }
   }
   ShowActiveBrowser();
 }
@@ -95,7 +115,7 @@ std::vector<BrowserTabInfo> BrowserCtrlHandler::GetTabs() const {
   for (const auto& tab : tabs_) {
     if (!tab.browser) continue;
     result.push_back({tab.browser->GetIdentifier(), tab.title, tab.url,
-                      tab.is_loading});
+                      tab.is_loading, tab.is_private});
   }
   return result;
 }
@@ -106,6 +126,11 @@ bool BrowserCtrlHandler::IsClosing() const {
 
 bool BrowserCtrlHandler::HasOpenTabs() const {
   return !tabs_.empty() || pending_creations_ > 0;
+}
+
+bool BrowserCtrlHandler::IsPrivateTab(int identifier) const {
+  const Tab* tab = FindTab(identifier);
+  return tab && tab->is_private;
 }
 
 std::vector<BrowserDownloadInfo> BrowserCtrlHandler::GetDownloads() const {
@@ -224,10 +249,16 @@ bool BrowserCtrlHandler::OnBeforePopup(
   if (main_window_) {
     const std::wstring url =
         target_url.empty() ? L"about:blank" : target_url.ToWString();
-    auto* value = new std::wstring(url);
+    auto* request = new BrowserPopupRequest();
+    request->url = url;
+    const Tab* source = FindTab(browser->GetIdentifier());
+    if (source) {
+      request->request_context = source->request_context;
+      request->is_private = source->is_private;
+    }
     if (!PostMessageW(main_window_, kOpenPopupInTabMessage, 0,
-                      reinterpret_cast<LPARAM>(value))) {
-      delete value;
+                      reinterpret_cast<LPARAM>(request))) {
+      delete request;
     }
   }
   return true;
@@ -261,6 +292,7 @@ void BrowserCtrlHandler::OnDownloadUpdated(
     record->info.identifier = identifier;
   }
 
+  record->info.is_private = browser && IsPrivateTab(browser->GetIdentifier());
   record->info.file_name = download_item->GetSuggestedFileName().ToWString();
   record->info.full_path = download_item->GetFullPath().ToWString();
   record->info.url = download_item->GetURL().ToWString();
@@ -329,6 +361,10 @@ void BrowserCtrlHandler::OnAfterCreated(CefRefPtr<CefBrowser> browser) {
   tab.browser = browser;
   tab.title = L"New Tab";
   tab.url = L"about:blank";
+  tab.request_context = browser->GetHost()->GetRequestContext();
+  tab.is_private = tab.request_context &&
+                   !tab.request_context->IsGlobal() &&
+                   tab.request_context->GetCachePath().empty();
   tabs_.push_back(std::move(tab));
 
   active_identifier_ = browser->GetIdentifier();
