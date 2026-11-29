@@ -15,6 +15,7 @@ constexpr UINT kActiveTabChangedMessage = WM_APP + 6;
 constexpr UINT kAllTabsClosedMessage = WM_APP + 7;
 constexpr UINT kBrowserShortcutMessage = WM_APP + 8;
 constexpr UINT kDownloadStatusMessage = WM_APP + 9;
+constexpr UINT kOpenPopupInTabMessage = WM_APP + 10;
 constexpr int kToolbarHeight = 76;
 }
 
@@ -167,8 +168,15 @@ bool BrowserCtrlHandler::OnBeforePopup(
     const CefPopupFeatures& popup_features, CefWindowInfo& window_info,
     CefRefPtr<CefClient>& client, CefBrowserSettings& settings,
     CefRefPtr<CefDictionaryValue>& extra_info, bool* no_javascript_access) {
-  const std::wstring url = target_url.empty() ? L"about:blank" : target_url.ToWString();
-  CreateTab(url);
+  if (main_window_) {
+    const std::wstring url =
+        target_url.empty() ? L"about:blank" : target_url.ToWString();
+    auto* value = new std::wstring(url);
+    if (!PostMessageW(main_window_, kOpenPopupInTabMessage, 0,
+                      reinterpret_cast<LPARAM>(value))) {
+      delete value;
+    }
+  }
   return true;
 }
 
