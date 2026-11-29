@@ -456,11 +456,15 @@ void ShowEntryMenu(HWND window, bool bookmarks) {
 
 void SaveCurrentSession() {
   if (!g_store || !g_handler) return;
+  const auto tabs = g_handler->GetTabs();
+  // Do not let a private-only session overwrite the last normal session.
+  if (tabs.empty()) return;
+
   std::vector<BrowserEntry> entries;
-  for (const auto& tab : g_handler->GetTabs()) {
-    if (tab.is_private) continue;
-    entries.push_back({tab.title, tab.url});
+  for (const auto& tab : tabs) {
+    if (!tab.is_private) entries.push_back({tab.title, tab.url});
   }
+  if (entries.empty()) return;
   g_store->SaveSession(entries);
 }
 
@@ -469,7 +473,15 @@ void CloseActiveTab() {
   auto active = g_handler->GetActiveBrowser();
   if (!active) return;
   const auto tabs = g_handler->GetTabs();
-  SaveCurrentSession();
+  if (g_store && !g_handler->IsPrivateTab(active->GetIdentifier())) {
+    std::vector<BrowserEntry> remaining_tabs;
+    for (const auto& tab : tabs) {
+      if (!tab.is_private && tab.identifier != active->GetIdentifier()) {
+        remaining_tabs.push_back({tab.title, tab.url});
+      }
+    }
+    g_store->SaveSession(remaining_tabs);
+  }
   if (tabs.size() == 1) g_session_saved = true;
   g_handler->CloseTab(active->GetIdentifier());
 }
