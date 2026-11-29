@@ -29,9 +29,9 @@ BrowserCtrl scans this folder at startup:
 
     %LOCALAPPDATA%/BrowserCtrl/Extensions/
 
-Place each unpacked extension in its own subfolder. Each extension folder must contain a manifest.json at its root. BrowserCtrl asks CEF to load each matching folder into the normal persistent request context.
+Place each unpacked extension in its own subfolder. Each extension folder must contain a manifest.json at its root. BrowserCtrl discovers each matching folder before CEF starts and passes the unpacked paths to Chromium with the `--load-extension` startup switch. Browser windows use CEF's Chrome runtime style, which is required for the Chrome extension APIs.
 
-CEF supports only a subset of Chromium extension APIs. Compatibility depends on the CEF build and extension manifest. There is not yet an extension-store UI, install-from-archive flow, enable/disable UI, or per-extension permission UI. Only use extensions from sources you trust.
+CEF supports only a subset of Chromium extension APIs. Compatibility depends on the CEF build and extension manifest. The startup switch is intended for standard, unbranded CEF builds; loading extensions requires the Chrome browser style. There is not yet an extension-store UI, install-from-archive flow, enable/disable UI, or per-extension permission UI. Only use extensions from sources you trust.
 
 ## Keyboard shortcuts
 
@@ -107,7 +107,7 @@ This includes the persistent Chromium cache, bookmarks, history, session, downlo
 
 ## Current limitations and security status
 
-**This is an early browser prototype, not a daily-driver browser and not ready to distribute.** The Chromium sandbox is currently disabled in startup configuration and must be correctly enabled and verified before release. Do not use this build for sensitive accounts or untrusted browsing.
+**This is an early browser prototype, not a daily-driver browser and not ready to distribute.** The Chromium sandbox is currently disabled in startup configuration and must be correctly enabled and verified before release. Browser windows use CEF's Chrome style to enable extension support. Do not use this build for sensitive accounts or untrusted browsing.
 
 Private mode does not conceal activity from websites or network operators, and downloaded files remain on disk. Extension support is an initial CEF integration, not full Chrome Web Store compatibility. There is not yet a polished settings page, password manager, sync, site-permission controls, configurable download location, or complete bookmark/history management UI. URL retry reuses the saved URL; it cannot recreate POST/form submissions or expired signed URLs.
 
