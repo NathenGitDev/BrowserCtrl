@@ -1,14 +1,118 @@
 #include "client_handler.h"
 
+#include <algorithm>
+
 namespace {
 constexpr UINT kAddressChangedMessage = WM_APP + 1;
 constexpr UINT kTitleChangedMessage = WM_APP + 2;
 constexpr UINT kBrowserCreatedMessage = WM_APP + 3;
 constexpr UINT kNavigationStateMessage = WM_APP + 4;
+constexpr UINT kTabsChangedMessage = WM_APP + 5;
+constexpr UINT kActiveTabChangedMessage = WM_APP + 6;
+constexpr UINT kAllTabsClosedMessage = WM_APP + 7;
+constexpr int kToolbarHeight = 76;
 }
 
 void BrowserCtrlHandler::SetMainWindow(HWND window) {
   main_window_ = window;
+}
+
+bool BrowserCtrlHandler::CreateTab(const std::wstring& url) {
+  if (!main_window_ || closing_all_) return false;
+
+  RECT client{};
+  GetClientRect(main_window_, &client);
+  CefWindowInfo window_info;
+  window_info.SetAsChild(
+      main_window_,
+      CefRect(0, kToolbarHeight, client.right,
+              client.bottom > kToolbarHeight
+                  ? client.bottom - kToolbarHeight : 0));
+
+  CefBrowserSettings settings;
+  return CefBrowserHost::CreateBrowser(
+      window_info, this, CefString(url), settings, nullptr, nullptr);
+}
+
+void BrowserCtrlHandler::ActivateTab(int identifier) {
+  if (!FindTab(identifier)) return;
+  active_identifier_ = identifier;
+  ShowActiveBrowser();
+  NotifyActiveTabChanged();
+}
+
+void BrowserCtrlHandler::CloseTab(int identifier) {
+  Tab* tab = FindTab(identifier);
+  if (!tab || !tab->browser) return;
+  if (tabs_.size() == 1) {
+    closing_all_ = true;
+  }
+  tab->browser->GetHost()->CloseBrowser(false);
+}
+
+void BrowserCtrlHandler::CloseAllTabs() {
+  if (tabs_.empty()) {
+    if (main_window_) PostMessageW(main_window_, WM_CLOSE, 0, 0);
+    return;
+  }
+  closing_all_ = true;
+  for (auto& tab : tabs_) {
+    if (tab.browser) tab.browser->GetHost()->CloseBrowser(false);
+  }
+}
+
+CefRefPtr<CefBrowser> BrowserCtrlHandler::GetActiveBrowser() const {
+  const Tab* tab = FindTab(active_identifier_);
+  return tab ? tab->browser : nullptr;
+}
+
+std::vector<BrowserTabInfo> BrowserCtrlHandler::GetTabs() const {
+  std::vector<BrowserTabInfo> result;
+  result.reserve(tabs_.size());
+  for (const auto& tab : tabs_) {
+    if (!tab.browser) continue;
+    result.push_back({tab.browser->GetIdentifier(), tab.title, tab.url,
+                      tab.is_loading});
+  }
+  return result;
+}
+
+bool BrowserCtrlHandler::IsClosing() const {
+  return closing_all_;
+}
+
+BrowserCtrlHandler::Tab* BrowserCtrlHandler::FindTab(int identifier) {
+  auto it = std::find_if(tabs_.begin(), tabs_.end(),
+      [identifier](const Tab& tab) {
+        return tab.browser && tab.browser->GetIdentifier() == identifier;
+      });
+  return it == tabs_.end() ? nullptr : &*it;
+}
+
+const BrowserCtrlHandler::Tab* BrowserCtrlHandler::FindTab(int identifier) const {
+  auto it = std::find_if(tabs_.begin(), tabs_.end(),
+      [identifier](const Tab& tab) {
+        return tab.browser && tab.browser->GetIdentifier() == identifier;
+      });
+  return it == tabs_.end() ? nullptr : &*it;
+}
+
+void BrowserCtrlHandler::ShowActiveBrowser() {
+  for (auto& tab : tabs_) {
+    if (!tab.browser) continue;
+    HWND child = tab.browser->GetHost()->GetWindowHandle();
+    if (!child) continue;
+    ShowWindow(child,
+        tab.browser->GetIdentifier() == active_identifier_ ? SW_SHOW : SW_HIDE);
+  }
+}
+
+void BrowserCtrlHandler::NotifyTabsChanged() {
+  if (main_window_) PostMessageW(main_window_, kTabsChangedMessage, 0, 0);
+}
+
+void BrowserCtrlHandler::NotifyActiveTabChanged() {
+  if (main_window_) PostMessageW(main_window_, kActiveTabChangedMessage, 0, 0);
 }
 
 CefRefPtr<CefLifeSpanHandler> BrowserCtrlHandler::GetLifeSpanHandler() {
@@ -24,49 +128,72 @@ CefRefPtr<CefLoadHandler> BrowserCtrlHandler::GetLoadHandler() {
 }
 
 void BrowserCtrlHandler::OnAfterCreated(CefRefPtr<CefBrowser> browser) {
-  browser_ = browser;
-  if (main_window_) {
-    PostMessageW(main_window_, kBrowserCreatedMessage, 0, 0);
+  Tab tab;
+  tab.browser = browser;
+  tab.title = L"New Tab";
+  tab.url = L"about:blank";
+  tabs_.push_back(std::move(tab));
+
+  if (active_identifier_ == -1) {
+    active_identifier_ = browser->GetIdentifier();
   }
+  ShowActiveBrowser();
+  NotifyTabsChanged();
+  NotifyActiveTabChanged();
+  if (main_window_) PostMessageW(main_window_, kBrowserCreatedMessage, 0, 0);
 }
 
 bool BrowserCtrlHandler::DoClose(CefRefPtr<CefBrowser> browser) {
-  if (browser_ && browser_->IsSame(browser)) {
-    is_closing_ = true;
-  }
   return false;
 }
 
 void BrowserCtrlHandler::OnBeforeClose(CefRefPtr<CefBrowser> browser) {
-  if (browser_ && browser_->IsSame(browser)) {
-    browser_ = nullptr;
+  const int identifier = browser->GetIdentifier();
+  tabs_.erase(std::remove_if(tabs_.begin(), tabs_.end(),
+      [identifier](const Tab& tab) {
+        return tab.browser && tab.browser->GetIdentifier() == identifier;
+      }), tabs_.end());
+
+  if (active_identifier_ == identifier) {
+    active_identifier_ = tabs_.empty() ? -1 : tabs_.back().browser->GetIdentifier();
+  }
+
+  ShowActiveBrowser();
+  NotifyTabsChanged();
+  NotifyActiveTabChanged();
+
+  if (tabs_.empty() && closing_all_ && main_window_) {
+    PostMessageW(main_window_, kAllTabsClosedMessage, 0, 0);
   }
 }
 
 void BrowserCtrlHandler::OnAddressChange(CefRefPtr<CefBrowser> browser,
                                          CefRefPtr<CefFrame> frame,
                                          const CefString& url) {
-  if (!frame->IsMain() || !main_window_) {
-    return;
-  }
+  if (!frame->IsMain()) return;
+  Tab* tab = FindTab(browser->GetIdentifier());
+  if (!tab) return;
+  tab->url = url.ToWString();
 
-  auto* value = new std::wstring(url.ToWString());
-  if (!PostMessageW(main_window_, kAddressChangedMessage, 0,
-                    reinterpret_cast<LPARAM>(value))) {
-    delete value;
+  if (browser->GetIdentifier() == active_identifier_ && main_window_) {
+    auto* value = new std::wstring(tab->url);
+    if (!PostMessageW(main_window_, kAddressChangedMessage, 0,
+                      reinterpret_cast<LPARAM>(value))) delete value;
   }
+  NotifyTabsChanged();
 }
 
 void BrowserCtrlHandler::OnTitleChange(CefRefPtr<CefBrowser> browser,
                                        const CefString& title) {
-  if (!main_window_) {
-    return;
-  }
+  Tab* tab = FindTab(browser->GetIdentifier());
+  if (!tab) return;
+  tab->title = title.ToWString();
+  NotifyTabsChanged();
 
-  auto* value = new std::wstring(title.ToWString());
-  if (!PostMessageW(main_window_, kTitleChangedMessage, 0,
-                    reinterpret_cast<LPARAM>(value))) {
-    delete value;
+  if (browser->GetIdentifier() == active_identifier_ && main_window_) {
+    auto* value = new std::wstring(tab->title);
+    if (!PostMessageW(main_window_, kTitleChangedMessage, 0,
+                      reinterpret_cast<LPARAM>(value))) delete value;
   }
 }
 
@@ -74,20 +201,15 @@ void BrowserCtrlHandler::OnLoadingStateChange(CefRefPtr<CefBrowser> browser,
                                                bool is_loading,
                                                bool can_go_back,
                                                bool can_go_forward) {
-  if (!main_window_) {
-    return;
+  Tab* tab = FindTab(browser->GetIdentifier());
+  if (!tab) return;
+  tab->is_loading = is_loading;
+
+  if (browser->GetIdentifier() == active_identifier_ && main_window_) {
+    const WPARAM state = (is_loading ? 1u : 0u) |
+                         (can_go_back ? 2u : 0u) |
+                         (can_go_forward ? 4u : 0u);
+    PostMessageW(main_window_, kNavigationStateMessage, state, 0);
   }
-
-  const WPARAM state = (is_loading ? 1u : 0u) |
-                       (can_go_back ? 2u : 0u) |
-                       (can_go_forward ? 4u : 0u);
-  PostMessageW(main_window_, kNavigationStateMessage, state, 0);
-}
-
-CefRefPtr<CefBrowser> BrowserCtrlHandler::GetBrowser() const {
-  return browser_;
-}
-
-bool BrowserCtrlHandler::IsClosing() const {
-  return is_closing_;
+  NotifyTabsChanged();
 }
