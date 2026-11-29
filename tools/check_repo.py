@@ -101,8 +101,15 @@ def check_feature_modules(root=ROOT):
     errors = []
     if "CreateContext(settings" not in privacy or "cache_path" not in privacy:
         errors.append("private browsing must create an in-memory CEF request context")
-    if "LoadExtension" not in extensions or "manifest.json" not in extensions:
-        errors.append("extension manager must discover and load unpacked extensions")
+    if "manifest.json" not in extensions or "GetLoadExtensionArgument" not in extensions:
+        errors.append("extension manager must discover unpacked extensions")
+    app = (root / "src/client_app.cpp").read_text(encoding="utf-8")
+    main = (root / "src/main.cpp").read_text(encoding="utf-8")
+    handler_source = (root / "src/client_handler.cpp").read_text(encoding="utf-8")
+    if "AppendSwitchWithValue" not in app or "load-extension" not in app:
+        errors.append("CEF startup must pass discovered extensions to Chromium")
+    if "chrome_runtime = true" not in main or "CEF_RUNTIME_STYLE_CHROME" not in handler_source:
+        errors.append("extensions require the Chrome runtime and Chrome browser style")
     if "GetBrowserContentBounds" not in layout or "GetBrowserContentBounds" not in handler:
         errors.append("browser creation and resizing must share engine layout bounds")
     if "is_private" not in gui or "IsPrivateTab" not in gui:
