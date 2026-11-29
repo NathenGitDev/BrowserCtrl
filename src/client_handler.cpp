@@ -12,6 +12,7 @@ constexpr UINT kNavigationStateMessage = WM_APP + 4;
 constexpr UINT kTabsChangedMessage = WM_APP + 5;
 constexpr UINT kActiveTabChangedMessage = WM_APP + 6;
 constexpr UINT kAllTabsClosedMessage = WM_APP + 7;
+constexpr UINT kBrowserShortcutMessage = WM_APP + 8;
 constexpr int kToolbarHeight = 76;
 }
 
@@ -150,6 +151,34 @@ CefRefPtr<CefDisplayHandler> BrowserCtrlHandler::GetDisplayHandler() {
 
 CefRefPtr<CefLoadHandler> BrowserCtrlHandler::GetLoadHandler() {
   return this;
+}
+
+CefRefPtr<CefKeyboardHandler> BrowserCtrlHandler::GetKeyboardHandler() {
+  return this;
+}
+
+bool BrowserCtrlHandler::OnPreKeyEvent(CefRefPtr<CefBrowser> browser,
+                                       const CefKeyEvent& event,
+                                       CefEventHandle os_event,
+                                       bool* is_keyboard_shortcut) {
+  if (event.type != KEYEVENT_RAWKEYDOWN || !main_window_) return false;
+  const bool control = (event.modifiers & EVENTFLAG_CONTROL_DOWN) != 0;
+  const bool shift = (event.modifiers & EVENTFLAG_SHIFT_DOWN) != 0;
+  const bool alt = (event.modifiers & EVENTFLAG_ALT_DOWN) != 0;
+  int action = 0;
+  if (control && event.windows_key_code == 'L') action = 1;
+  else if (control && event.windows_key_code == 'T') action = 2;
+  else if (control && event.windows_key_code == 'W') action = 3;
+  else if (control && event.windows_key_code == 'R') action = 4;
+  else if (control && event.windows_key_code == VK_TAB) action = shift ? 6 : 5;
+  else if (alt && event.windows_key_code == VK_LEFT) action = 7;
+  else if (alt && event.windows_key_code == VK_RIGHT) action = 8;
+  else if (event.windows_key_code == VK_F5) action = 9;
+  else if (control && event.windows_key_code >= '1' && event.windows_key_code <= '9')
+    action = 10 + (event.windows_key_code - '1');
+  if (!action) return false;
+  PostMessageW(main_window_, kBrowserShortcutMessage, action, 0);
+  return true;
 }
 
 void BrowserCtrlHandler::OnAfterCreated(CefRefPtr<CefBrowser> browser) {
