@@ -411,6 +411,7 @@ void RefreshTabButtons(HWND window) {
   for (size_t i = 0; i < tabs.size(); ++i) {
     std::wstring label = tabs[i].identifier == active_id ? L"● " : L"";
     if (tabs[i].is_loading) label += L"◌ ";
+    if (tabs[i].is_private) label += L"[Private] ";
     label += tabs[i].title.empty() ? L"New Tab" : tabs[i].title;
     if (label.size() > 24) label = label.substr(0, 21) + L"...";
     HWND button = CreateWindowExW(
