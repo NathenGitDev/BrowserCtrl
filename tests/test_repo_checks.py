@@ -45,6 +45,10 @@ class RepositoryCheckTests(unittest.TestCase):
     def test_private_download_classification_survives_tab_close(self):
         self.assertEqual(check_repo.check_download_privacy_guards(), [])
 
+    def test_extension_manager_and_lifecycle_guards(self):
+        self.assertEqual(check_repo.check_browser_lifecycle_guards(), [])
+        self.assertEqual(check_repo.check_feature_modules(), [])
+
 
 if __name__ == "__main__":
     unittest.main()
