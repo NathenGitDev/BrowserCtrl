@@ -39,6 +39,9 @@ class RepositoryCheckTests(unittest.TestCase):
     def test_required_project_files_are_present(self):
         self.assertEqual(check_repo.check_required_files(), [])
 
+    def test_privacy_extension_and_engine_modules_are_wired(self):
+        self.assertEqual(check_repo.check_feature_modules(), [])
+
 
 if __name__ == "__main__":
     unittest.main()
