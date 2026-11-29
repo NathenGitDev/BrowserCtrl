@@ -12,6 +12,19 @@
 #include "include/cef_keyboard_handler.h"
 #include "include/cef_download_handler.h"
 
+struct BrowserDownloadInfo {
+  int identifier = -1;
+  std::wstring file_name;
+  std::wstring full_path;
+  std::wstring url;
+  int64_t received_bytes = 0;
+  int64_t total_bytes = 0;
+  int percent_complete = -1;
+  bool is_paused = false;
+  bool is_complete = false;
+  bool is_canceled = false;
+};
+
 struct BrowserTabInfo {
   int identifier = -1;
   std::wstring title;
@@ -39,6 +52,11 @@ class BrowserCtrlHandler final : public CefClient,
   bool IsClosing() const;
   bool HasOpenTabs() const;
   bool ConsumeCefCloseNotification();
+  std::vector<BrowserDownloadInfo> GetDownloads() const;
+  void PauseDownload(int identifier);
+  void ResumeDownload(int identifier);
+  void CancelDownload(int identifier);
+  void ClearFinishedDownloads();
 
   CefRefPtr<CefLifeSpanHandler> GetLifeSpanHandler() override;
   CefRefPtr<CefDisplayHandler> GetDisplayHandler() override;
@@ -58,6 +76,9 @@ class BrowserCtrlHandler final : public CefClient,
                      CefBrowserSettings& settings,
                      CefRefPtr<CefDictionaryValue>& extra_info,
                      bool* no_javascript_access) override;
+  bool CanDownload(CefRefPtr<CefBrowser> browser,
+                   const CefString& url,
+                   const CefString& request_method) override;
   bool OnBeforeDownload(CefRefPtr<CefBrowser> browser,
                         CefRefPtr<CefDownloadItem> download_item,
                         const CefString& suggested_name,
@@ -84,6 +105,11 @@ class BrowserCtrlHandler final : public CefClient,
                             bool can_go_forward) override;
 
  private:
+  struct DownloadRecord {
+    BrowserDownloadInfo info;
+    CefRefPtr<CefDownloadItemCallback> callback;
+  };
+
   struct Tab {
     CefRefPtr<CefBrowser> browser;
     std::wstring title;
@@ -96,9 +122,12 @@ class BrowserCtrlHandler final : public CefClient,
   void ShowActiveBrowser();
   void NotifyTabsChanged();
   void NotifyActiveTabChanged();
+  void NotifyDownloadsChanged();
+  DownloadRecord* FindDownload(int identifier);
 
   HWND main_window_ = nullptr;
   std::vector<Tab> tabs_;
+  std::vector<DownloadRecord> downloads_;
   int active_identifier_ = -1;
   bool closing_all_ = false;
   bool suppress_next_main_close_ = false;
