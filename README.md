@@ -2,23 +2,36 @@
 
 BrowserCtrl is an experimental native Windows browser built with **C++ and Chromium Embedded Framework (CEF)**. The application UI is native Win32; web content is rendered by Chromium through CEF. It does not use Electron or WebView2.
 
-## Implemented browser features
+## Browser features
 
 - Multi-tab browsing with tab switching, creation, and closing
-- Popup windows are redirected into managed tabs
+- Popup windows are redirected into managed tabs and retain the source tab's request context
 - Omnibox supports URLs, hostnames, localhost ports, and search queries
 - Back, forward, reload, and stop controls
-- Find-in-page with previous/next match navigation (Ctrl+F)
-- Page zoom controls with reset to 100% (Ctrl++, Ctrl+-, Ctrl+0)
-- Page title and address synchronization
-- Keyboard shortcuts: Ctrl+L, Ctrl+F, Ctrl+J, Ctrl+T, Ctrl+W, Ctrl+R, F5, Ctrl+plus/minus/0, Ctrl+Tab, Ctrl+Shift+Tab, Ctrl+1 through Ctrl+9, Alt+Left, and Alt+Right
-- Bookmark storage and a bookmarks menu
-- Browsing history storage and a history menu
-- Session restore for up to 50 open tabs
-- Persistent Chromium cache and session cookies
-- Native download manager with per-download progress, pause, resume, cancel, URL retry, open, show-in-folder, and clear-finished actions
-- Persistent history for the 100 most recent completed downloads
-- Dedicated GUI and profile-storage modules
+- Find-in-page, page zoom, and keyboard shortcuts
+- Bookmarks, browsing history, and session restore
+- Persistent normal-profile Chromium cache and cookies
+- Native download manager with progress, pause, resume, cancel, retry, open, show-in-folder, and clear-finished actions
+- Private tabs with isolated in-memory CEF request contexts
+- Unpacked CEF extension discovery and loading
+
+## Private browsing
+
+Use the **Private** toolbar button or press **Ctrl+Shift+N** to open a private tab.
+
+Private tabs use a separate CEF request context with an empty cache path. Their cookies, cache, and site storage are not written to the normal profile. Private tab URLs are excluded from browsing history and session restore, and private download records are not written to the persistent download history. Popups opened by a private tab retain that tab's private request context.
+
+Private browsing is local-device privacy, not anonymity. Websites, network operators, and services you sign in to may still observe activity. Files explicitly downloaded remain on disk, and bookmarks explicitly created from private tabs are saved to the normal profile. Close all private tabs to release their in-memory browsing context.
+
+## Extensions
+
+BrowserCtrl scans this folder at startup:
+
+    %LOCALAPPDATA%/BrowserCtrl/Extensions/
+
+Place each unpacked extension in its own subfolder. Each extension folder must contain a manifest.json at its root. BrowserCtrl asks CEF to load each matching folder into the normal persistent request context.
+
+CEF supports only a subset of Chromium extension APIs. Compatibility depends on the CEF build and extension manifest. There is not yet an extension-store UI, install-from-archive flow, enable/disable UI, or per-extension permission UI. Only use extensions from sources you trust.
 
 ## Keyboard shortcuts
 
@@ -27,16 +40,15 @@ BrowserCtrl is an experimental native Windows browser built with **C++ and Chrom
 | Ctrl+L | Focus and select the address bar |
 | Ctrl+F | Focus find-in-page |
 | Ctrl++ / Ctrl+- | Zoom in / out |
-| Ctrl+0 | Reset zoom to 100% |
-| Ctrl+J | Open downloads manager |
-| Ctrl+T | Open a blank tab |
+| Ctrl+0 | Reset zoom |
+| Ctrl+J | Open downloads |
+| Ctrl+T | Open a normal tab |
+| Ctrl+Shift+N | Open a private tab |
 | Ctrl+W | Close the active tab |
 | Ctrl+R / F5 | Reload |
-| Ctrl+Tab | Next tab |
-| Ctrl+Shift+Tab | Previous tab |
+| Ctrl+Tab / Ctrl+Shift+Tab | Next / previous tab |
 | Ctrl+1 ... Ctrl+9 | Select tab 1 ... 9 |
-| Alt+Left | Back |
-| Alt+Right | Forward |
+| Alt+Left / Alt+Right | Back / forward |
 
 ## Requirements
 
@@ -45,7 +57,7 @@ BrowserCtrl is an experimental native Windows browser built with **C++ and Chrom
 - CMake 3.21 or newer
 - A Windows x64 CEF Standard Distribution (CEF 136 or newer)
 
-CEF is not downloaded automatically. This lets you choose the CEF build compatible with your Visual Studio toolchain.
+CEF is not downloaded automatically. Choose the CEF build compatible with your Visual Studio toolchain.
 
 ## Get CEF
 
@@ -67,11 +79,11 @@ The CMake post-build step copies the selected CEF configuration and shared Resou
 
 ## Profile data
 
-The application stores its profile under:
+The normal profile is stored under:
 
     %LOCALAPPDATA%/BrowserCtrl/
 
-This includes the persistent Chromium cache, bookmarks, history, and the last open tab session.
+This includes the persistent Chromium cache, bookmarks, history, session, download history, and the Extensions folder. Private contexts use in-memory storage rather than a subfolder of the normal profile.
 
 ## Project layout
 
@@ -82,15 +94,21 @@ This includes the persistent Chromium cache, bookmarks, history, and the last op
         ├── main.cpp
         ├── client_app.h/.cpp
         ├── client_handler.h/.cpp
+        ├── engine/
+        │   └── browser_layout.h/.cpp
+        ├── extensions/
+        │   └── extension_manager.h/.cpp
         ├── gui/
         │   └── browser_window.h/.cpp
+        ├── privacy/
+        │   └── privacy_context.h/.cpp
         └── profile/
             └── browser_store.h/.cpp
 
 ## Current limitations and security status
 
-**This is still an early browser prototype, not a daily-driver browser and not ready to distribute.** The Chromium sandbox is currently disabled in startup configuration and must be correctly enabled and verified before release. Do not use this build for sensitive accounts or untrusted browsing.
+**This is an early browser prototype, not a daily-driver browser and not ready to distribute.** The Chromium sandbox is currently disabled in startup configuration and must be correctly enabled and verified before release. Do not use this build for sensitive accounts or untrusted browsing.
 
-It does not yet include a polished settings page, password manager, extensions, sync, private browsing, site-permission controls, configurable download location, a complete bookmark/history management UI, or advanced download settings. URL retry reuses the saved URL; it cannot recreate POST/form submissions or expired signed URLs. Those are separate pieces of browser functionality still to build.
+Private mode does not conceal activity from websites or network operators, and downloaded files remain on disk. Extension support is an initial CEF integration, not full Chrome Web Store compatibility. There is not yet a polished settings page, password manager, sync, site-permission controls, configurable download location, or complete bookmark/history management UI. URL retry reuses the saved URL; it cannot recreate POST/form submissions or expired signed URLs.
 
 CEF and Chromium have their own license and notice requirements. Review the license files included with the CEF distribution before shipping BrowserCtrl.
