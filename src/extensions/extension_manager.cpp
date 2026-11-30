@@ -44,8 +44,13 @@ bool ExtensionManager::DiscoverInstalled() {
     const bool enabled =
         !fs::exists(path / L".browserctrl-disabled", error) && !error;
     error.clear();
+    ExtensionManifestInfo manifest;
+    if (!ReadManifestInfo(path, manifest)) continue;
     ExtensionInfo info;
-    info.name = path.filename().wstring();
+    info.name = manifest.name;
+    info.version = manifest.version;
+    info.manifest_version = manifest.manifest_version;
+    info.has_service_worker = manifest.has_service_worker;
     info.directory = path.wstring();
     info.enabled = enabled;
     discovered_extensions_.push_back(std::move(info));
