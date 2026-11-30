@@ -46,6 +46,7 @@ add_executable(BrowserCtrl WIN32
   src/engine/browser_layout.cpp
   src/engine/browser_window_config.cpp
   src/vpn/system_vpn.cpp
+  src/vpn/windows_vpn_provider.cpp
 )
 
 set_target_properties(BrowserCtrl PROPERTIES OUTPUT_NAME "Northstar")
