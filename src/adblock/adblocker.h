@@ -6,6 +6,8 @@
 #include <string>
 #include <vector>
 
+#include "adblock_store.h"
+
 namespace BrowserCtrl::AdBlock {
 
 class AdBlocker final {
@@ -14,6 +16,7 @@ class AdBlocker final {
 
   bool IsEnabled() const;
   void SetEnabled(bool enabled);
+  bool ConfigureRulesFile(const std::wstring& path);
   bool AddBlockedDomain(const std::wstring& domain);
   bool RemoveBlockedDomain(const std::wstring& domain);
   bool AddAllowedDomain(const std::wstring& domain);
@@ -31,6 +34,9 @@ class AdBlocker final {
   mutable std::mutex rules_mutex_;
   std::vector<std::wstring> custom_blocked_domains_;
   std::vector<std::wstring> allowed_domains_;
+  std::wstring rules_file_path_;
+  RuleStore rule_store_;
+  void SaveRules() const;
 };
 
 }  // namespace BrowserCtrl::AdBlock
