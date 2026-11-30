@@ -11,7 +11,7 @@ Current module boundaries:
 - extensions: extension discovery/management and filesystem validation.
 - gui: main window orchestration, address parsing, and reusable native list-view helpers.
 - privacy: creation of private request contexts and classification policy.
-- profile: bookmark/history/session/download persistence and profile-directory setup.
+- profile: bookmark/history/session/download persistence and profile-directory setup.\n- vpn: Windows RAS profile discovery and user-mediated connect/disconnect through Windows' standard connection dialog.
 
 ## Adding a module
 
