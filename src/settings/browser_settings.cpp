@@ -8,6 +8,9 @@
 #include <cstddef>
 
 namespace BrowserCtrl::Settings {
+namespace {
+constexpr size_t kMaximumHomePageCharacters = 2048;
+}
 
 BrowserSettingsStore::BrowserSettingsStore(std::wstring file_path)
     : file_path_(std::move(file_path)) {}
