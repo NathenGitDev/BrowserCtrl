@@ -313,22 +313,25 @@ def check_vpn_module_boundaries(root=ROOT):
     cmake = (root / "CMakeLists.txt").read_text(encoding="utf-8")
     header = (root / "src/vpn/system_vpn.h").read_text(encoding="utf-8")
     source = (root / "src/vpn/system_vpn.cpp").read_text(encoding="utf-8")
+    provider_header = (root / "src/vpn/windows_vpn_provider.h").read_text(encoding="utf-8")
+    provider_source = (root / "src/vpn/windows_vpn_provider.cpp").read_text(encoding="utf-8")
     gui = (root / "src/gui/browser_window.cpp").read_text(encoding="utf-8")
     layout = (root / "tools/project_layout.py").read_text(encoding="utf-8")
     errors = []
     if "src/vpn/system_vpn.cpp" not in cmake or "rasapi32" not in cmake:
         errors.append("Windows VPN integration must be compiled and linked to RAS")
-    if "RasEnumConnectionsW" not in source or "RASDT_Vpn" not in source:
-        errors.append("VPN status must inspect Windows-managed VPN connections")
-    if "ms-settings:network-vpn" not in source:
-        errors.append("VPN settings action must open Windows VPN settings")
+    if ("RasEnumConnectionsW" not in provider_source or "RASDT_Vpn" not in provider_source or
+            "GetActiveConnections" not in provider_header + provider_source):
+        errors.append("Windows VPN provider must inspect active RAS VPN connections")
+    if "ms-settings:network-vpn" not in provider_source or "OpenSettings" not in provider_header + provider_source:
+        errors.append("Windows VPN provider must open Windows VPN settings")
     if "GetActiveConnections" not in header + source or "OpenWindowsVpnSettings" not in header + source:
         errors.append("VPN integration interface is missing connected operations")
     if "ShowVpnWindow" not in gui or "kVpnMenuId" not in gui or "VPN status..." not in gui:
         errors.append("native Tools menu must expose the VPN status window")
     if "does not create a VPN server" not in gui:
         errors.append("VPN UI must clearly state its current limitations")
-    if '"src/vpn": ("system_vpn.h", "system_vpn.cpp")' not in layout:
+    if '"src/vpn": ("system_vpn.h", "system_vpn.cpp",' not in layout:
         errors.append("VPN source files are missing from the declared project layout")
     return errors
 
