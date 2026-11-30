@@ -1,15 +1,16 @@
-# BrowserCtrl architecture
+# Northstar architecture
 
 ## Overview
 
-BrowserCtrl is a native Windows application. Win32 owns the application windows and controls; CEF owns Chromium browser instances and web rendering. The project deliberately avoids embedding a second UI framework.
+Northstar is a native Windows application. Win32 owns the application windows and controls; CEF owns Chromium browser instances and web rendering. The project deliberately avoids embedding a second UI framework.
 
 ## Main components
 
 - `src/main.cpp`: process entry point, CEF initialization, main-window creation, session restore, and shutdown.
 - `src/client_app.*`: CEF application/browser-process integration.
 - `src/client_handler.*`: shared CEF client handlers and per-tab/per-download runtime state; connects CEF resource callbacks to ad filtering.
-- `src/adblock/adblocker.*`: enabled state, request filtering decisions, and blocked-request statistics.
+- `src/adblock/adblocker.*`: enabled state, request filtering decisions, custom rule management, and blocked-request statistics.
+- `src/adblock/adblock_store.*`: bounded local rule-file parsing and atomic persistence for custom block and allow rules.
 - `src/adblock/adblock_rules.*`: URL host extraction and the built-in blocked-domain list.
 - `src/gui/browser_window.*`: Win32 window procedures, toolbar controls, menus, keyboard actions, and download-manager window.
 - `src/gui/address_utils.*`: address-bar scheme detection, search classification, and UTF-8 conversion shared by GUI navigation actions.
@@ -44,7 +45,7 @@ Do not use a single global close-notification flag to infer which browser caused
 
 ## Persistence
 
-`BrowserStore` writes application metadata to `%LOCALAPPDATA%/BrowserCtrl/profile.ini`. Chromium cache data is stored below the same application directory. The INI store is intentionally separate from CEF's cache/profile data.
+`BrowserStore` writes application metadata to `%LOCALAPPDATA%/BrowserCtrl/profile.ini`. Northstar keeps this legacy-compatible directory so existing BrowserCtrl profiles remain available. Chromium cache data and the custom ad-block rules file are stored below the same application directory. The INI store is intentionally separate from CEF's cache/profile data.
 
 The current persistence layer is synchronous and uses Win32 profile APIs. If it grows, move it behind a storage interface and add migration/versioning before changing the on-disk format.
 
