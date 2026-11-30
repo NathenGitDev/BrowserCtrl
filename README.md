@@ -16,7 +16,7 @@ Northstar is an experimental native Windows browser built with **C++ and Chromiu
 - Native download manager with progress, pause, resume, cancel, retry, open, show-in-folder, and clear-finished actions
 - Private tabs with isolated in-memory CEF request contexts
 - Unpacked CEF extension discovery and loading
-- Built-in network-level ad and tracker request blocking
+- Built-in network-level ad and tracker request blocking with persistent custom rules and preferences\n- Windows VPN status integration for existing system-managed VPN connections
 
 ## Private browsing
 
@@ -38,7 +38,11 @@ Extension changes are saved immediately but take effect after restarting Browser
 
 ## Ad blocking
 
-Northstar's ad blocker is enabled by default. It filters matching HTTP(S) subresource requests in CEF before they reach the network loader, using a small built-in host-domain list plus custom block rules. Navigations in every frame and downloads are excluded. Open **Tools → Ad blocking...** to enable or disable filtering, add blocked domains, add allowlist exceptions, and remove custom entries. Custom block and allow rules are saved locally in `%LOCALAPPDATA%/BrowserCtrl/adblock-rules.txt` and loaded on startup. Allowlist entries take precedence over both built-in and custom block rules and match the exact domain plus its subdomains. This is an initial host-list filter, not a full EasyList-compatible engine; it does not remove cosmetic page elements, and some ads may still appear.
+Northstar's ad blocker is enabled by default. It filters matching HTTP(S) subresource requests in CEF before they reach the network loader, using a small built-in host-domain list plus custom block rules. Navigations in every frame and downloads are excluded. Open **Tools → Ad blocking...** to enable or disable filtering, add blocked domains, add allowlist exceptions, and remove custom entries. Custom block and allow rules are saved locally in `%LOCALAPPDATA%/BrowserCtrl/adblock-rules.txt` and loaded on startup. Allowlist entries take precedence over both built-in and custom block rules and match the exact domain plus its subdomains. The enabled/disabled preference and custom rules are saved locally. This is an initial host-list filter, not a full EasyList-compatible engine; it does not remove cosmetic page elements, and some ads may still appear.
+
+## VPN integration
+
+Open **Tools → VPN status...** to see active Windows-managed VPN connections or open the Windows VPN settings page. Northstar uses the Windows VPN configuration and an independent VPN provider; it does not include VPN servers, create a tunnel itself, or currently route browser traffic through a separate per-browser tunnel. An active-connection indicator is only a report from Windows and is not proof that every app or destination is routed through the VPN. Configure and verify your provider's connection and routing in Windows before relying on it.
 
 ## Keyboard shortcuts
 
