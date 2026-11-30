@@ -37,10 +37,12 @@ std::vector<RASCONNW> EnumerateConnections() {
   return connections;
 }
 
-bool IsVpnEntry(const std::wstring& entry_name) {
+bool IsVpnEntry(const std::wstring& entry_name,
+                const std::wstring& phonebook_path) {
   DWORD bytes = 0;
   const DWORD size_result = RasGetEntryPropertiesW(
-      nullptr, entry_name.c_str(), nullptr, &bytes, nullptr, nullptr);
+      phonebook_path.empty() ? nullptr : phonebook_path.c_str(),
+      entry_name.c_str(), nullptr, &bytes, nullptr, nullptr);
   if (size_result != ERROR_BUFFER_TOO_SMALL || bytes < sizeof(RASENTRYW))
     return false;
 
@@ -48,7 +50,8 @@ bool IsVpnEntry(const std::wstring& entry_name) {
   auto* entry = reinterpret_cast<RASENTRYW*>(storage.data());
   entry->dwSize = sizeof(RASENTRYW);
   const DWORD result = RasGetEntryPropertiesW(
-      nullptr, entry_name.c_str(), entry, &bytes, nullptr, nullptr);
+      phonebook_path.empty() ? nullptr : phonebook_path.c_str(),
+      entry_name.c_str(), entry, &bytes, nullptr, nullptr);
   if (result != ERROR_SUCCESS) return false;
 
   return lstrcmpiW(entry->szDeviceType, RASDT_Vpn) == 0;
@@ -56,7 +59,7 @@ bool IsVpnEntry(const std::wstring& entry_name) {
 
 }  // namespace
 
-std::vector<std::wstring> GetConfiguredVpnEntries() {
+std::vector<VpnProfile> GetConfiguredVpnEntries() {
   DWORD buffer_bytes = 0;
   DWORD entry_count = 0;
   const DWORD initial = RasEnumEntriesW(
@@ -80,11 +83,13 @@ std::vector<std::wstring> GetConfiguredVpnEntries() {
   if (entry_count > entries.size())
     entry_count = static_cast<DWORD>(entries.size());
 
-  std::vector<std::wstring> vpn_entries;
+  std::vector<VpnProfile> vpn_entries;
   for (DWORD i = 0; i < entry_count; ++i) {
-    std::wstring name(entries[i].szEntryName);
-    if (!name.empty() && IsVpnEntry(name))
-      vpn_entries.emplace_back(std::move(name));
+    VpnProfile profile{entries[i].szEntryName, entries[i].szPhonebookPath};
+    if (!profile.name.empty() &&
+        IsVpnEntry(profile.name, profile.phonebook_path)) {
+      vpn_entries.emplace_back(std::move(profile));
+    }
   }
   return vpn_entries;
 }
@@ -100,16 +105,17 @@ std::vector<std::wstring> GetActiveConnections() {
   return active;
 }
 
-bool ConnectEntry(const std::wstring& entry_name, HWND owner,
+bool ConnectEntry(const VpnProfile& profile, HWND owner,
                   DWORD* error_code) {
   if (error_code) *error_code = ERROR_INVALID_PARAMETER;
-  if (entry_name.empty()) return false;
+  if (profile.name.empty()) return false;
 
   RASDIALDLG dialog{};
   dialog.dwSize = sizeof(dialog);
   dialog.hwndOwner = owner;
   const BOOL connected = RasDialDlgW(
-      nullptr, entry_name.c_str(), nullptr, &dialog);
+      profile.phonebook_path.empty() ? nullptr : profile.phonebook_path.c_str(),
+      profile.name.c_str(), nullptr, &dialog);
   if (error_code)
     *error_code = connected ? ERROR_SUCCESS : dialog.dwError;
   return connected != FALSE;
