@@ -334,6 +334,23 @@ def check_vpn_module_boundaries(root=ROOT):
     if ("szPhonebookPath" not in provider_source or
             "profile.phonebook_path" not in provider_source):
         errors.append("VPN profile discovery must preserve the source phonebook path for connection")
+    if ("struct VpnConnection" not in provider_header or
+            "connection.szPhonebook" not in provider_source or
+            "connection.phonebook_path" not in source):
+        errors.append("active VPN records must retain their originating phonebook path")
+    if ("DisconnectEntry(const VpnProfile& profile" not in provider_header or
+            "same_phonebook" not in provider_source or
+            "profile.phonebook_path.c_str()" not in provider_source):
+        errors.append("VPN disconnect must match both the profile name and phonebook path")
+    if ("profile.phonebook_path.c_str()" not in gui or
+            "previous_selection.phonebook_path.c_str()" not in gui or
+            "Default phonebook" not in gui):
+        errors.append("VPN profile UI must distinguish duplicate names by phonebook identity")
+    if ("FormatMessageW" not in provider_source or
+            "ERROR_CANCELLED" not in provider_source or
+            "Connection failed:" not in gui or
+            "Disconnect failed:" not in gui):
+        errors.append("VPN operation errors must include Windows fallback text and clear UI state")
     if "ms-settings:network-vpn" not in provider_source:
         errors.append("VPN settings action must open Windows VPN settings")
     if ("ShowVpnWindow" not in gui or "kVpnMenuId" not in gui or
