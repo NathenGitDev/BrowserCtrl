@@ -16,7 +16,8 @@ Northstar is an experimental native Windows browser built with **C++ and Chromiu
 - Native download manager with progress, pause, resume, cancel, retry, open, show-in-folder, and clear-finished actions
 - Private tabs with isolated in-memory CEF request contexts
 - Unpacked CEF extension discovery and loading
-- Built-in network-level ad and tracker request blocking with persistent custom rules and preferences\n- Windows VPN status integration for existing system-managed VPN connections
+- Built-in network-level ad and tracker request blocking with persistent custom rules and preferences
+- Windows VPN status integration for existing system-managed VPN connections
 
 ## Private browsing
 
@@ -117,7 +118,8 @@ This includes the persistent Chromium cache, bookmarks, history, session, downlo
         ├── client_handler.h/.cpp
         ├── adblock/
         │   ├── adblocker.h/.cpp
-        │   └── adblock_rules.h/.cpp
+        │   ├── adblock_rules.h/.cpp
+        │   └── adblock_store.h/.cpp
         ├── engine/
         │   ├── browser_layout.h/.cpp
         │   └── browser_window_config.h/.cpp
@@ -131,9 +133,12 @@ This includes the persistent Chromium cache, bookmarks, history, session, downlo
         ├── privacy/
         │   ├── privacy_context.h/.cpp
         │   └── privacy_policy.h/.cpp
-        └── profile/
-            ├── browser_store.h/.cpp
-            └── profile_paths.h/.cpp
+        ├── profile/
+        │   ├── browser_store.h/.cpp
+        │   └── profile_paths.h/.cpp
+        └── vpn/
+            ├── system_vpn.h/.cpp
+            └── windows_vpn_provider.h/.cpp
 
 ## Development
 
