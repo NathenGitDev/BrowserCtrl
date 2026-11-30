@@ -68,6 +68,7 @@ The **VPN: Off / VPN: On** toolbar indicator polls Windows' reported RAS connect
 | Ctrl+F | Open find-in-page |
 | Escape (in find) | Close find-in-page and return to the page |
 | F6 | Cycle focus between address bar, tabs, and page |
+| Tab / Shift+Tab | Move between keyboard-accessible browser controls |
 | Ctrl++ / Ctrl+- | Zoom in / out |
 | Ctrl+0 | Reset zoom |
 | Ctrl+J | Open downloads |
