@@ -113,6 +113,10 @@ This includes the persistent Chromium cache, bookmarks, history, session, downlo
             ├── browser_store.h/.cpp
             └── profile_paths.h/.cpp
 
+## Development
+
+See [docs/development.md](docs/development.md) for module boundaries and the steps required to add a connected source module. The repository layout is checked by `tools/project_layout.py` and `tests/test_project_layout.py`.
+
 ## Current limitations and security status
 
 **This is an early browser prototype, not a daily-driver browser and not ready to distribute.** The Chromium sandbox is currently disabled in startup configuration and must be correctly enabled and verified before release. Browser windows use CEF's Chrome style to enable extension support. Do not use this build for sensitive accounts or untrusted browsing.
