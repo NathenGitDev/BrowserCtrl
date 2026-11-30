@@ -225,6 +225,8 @@ def check_vertical_tabs_and_keyboard(root=ROOT):
     layout = (root / "tools/project_layout.py").read_text(encoding="utf-8")
     tabs_header = (root / "src/tabs/vertical_tabs.h").read_text(encoding="utf-8")
     tabs_source = (root / "src/tabs/vertical_tabs.cpp").read_text(encoding="utf-8")
+    model_header = (root / "src/tabs/vertical_tabs_model.h").read_text(encoding="utf-8")
+    model_source = (root / "src/tabs/vertical_tabs_model.cpp").read_text(encoding="utf-8")
     engine_header = (root / "src/engine/browser_layout.h").read_text(encoding="utf-8")
     engine_source = (root / "src/engine/browser_layout.cpp").read_text(encoding="utf-8")
     config = (root / "src/engine/browser_window_config.cpp").read_text(encoding="utf-8")
@@ -234,8 +236,14 @@ def check_vertical_tabs_and_keyboard(root=ROOT):
     errors = []
 
     if ("src/tabs/vertical_tabs.cpp" not in cmake or
-            '"src/tabs": ("vertical_tabs.h", "vertical_tabs.cpp")' not in layout):
+            "src/tabs/vertical_tabs_model.cpp" not in cmake or
+            '"src/tabs": ("vertical_tabs.h", "vertical_tabs.cpp",' not in layout):
+
         errors.append("vertical tabs module must be registered in CMake and the declared source layout")
+    if ("class VerticalTabsState" not in model_header or
+            "VerticalTabsState::Toggle" not in model_source or
+            "VerticalTabsState::SidebarWidth" not in model_source):
+        errors.append("vertical tabs session state must live in its dedicated model module")
     for symbol in ("GetVerticalTabsSidebarWidth", "BuildVerticalTabLabel"):
         if symbol not in tabs_header or symbol not in tabs_source:
             errors.append(f"vertical tabs module is missing its shared helper: {symbol}")
@@ -259,7 +267,7 @@ def check_vertical_tabs_and_keyboard(root=ROOT):
                      "BuildVerticalTabLabel", "LB_ADDSTRING", "LB_SETCURSEL",
                      "kToggleVerticalTabsId", "Ctrl+Shift+V",
                      "SetWindowSubclass(g_vertical_tabs_list",
-                     "SetVerticalTabsLayout(g_vertical_tabs_enabled",
+                     "SetVerticalTabsLayout(g_vertical_tabs.IsEnabled()",
                      "ResizeControls(window)"):
         if required not in gui:
             errors.append(f"native vertical tab rail is missing connected UI behavior: {required}")
