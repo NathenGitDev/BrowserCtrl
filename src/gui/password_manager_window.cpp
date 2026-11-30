@@ -206,6 +206,14 @@ HWND CreateEdit(HWND parent, int id, DWORD extra_style,
 LRESULT CALLBACK PasswordWindowProc(HWND window, UINT message,
                                     WPARAM wparam, LPARAM lparam) {
   switch (message) {
+    case WM_GETMINMAXINFO: {
+      auto* limits = reinterpret_cast<MINMAXINFO*>(lparam);
+      if (limits) {
+        limits->ptMinTrackSize.x = 760;
+        limits->ptMinTrackSize.y = 520;
+      }
+      return 0;
+    }
     case WM_CREATE: {
       CreateWindowExW(0, L"STATIC", L"",
           WS_CHILD | WS_VISIBLE | SS_OWNERDRAW,
