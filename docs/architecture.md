@@ -13,6 +13,10 @@ BrowserCtrl is a native Windows application. Win32 owns the application windows 
 - `src/gui/address_utils.*`: address-bar scheme detection, search classification, and UTF-8 conversion shared by GUI navigation actions.
 - `src/gui/list_view_utils.*`: shared Win32 report-list column and cell helpers used by the downloads and extensions windows.
 - `src/profile/browser_store.*`: INI-backed bookmarks, history, session, download history, and cache-directory paths.
+- `src/engine/browser_window_config.*`: shared CEF child-window geometry and Chrome runtime-style configuration.
+- `src/privacy/privacy_policy.*`: centralized identification of the in-memory private request context.
+- `src/profile/profile_paths.*`: resolution and creation of persistent profile and cache directories.
+- `src/extensions/extension_validation.*`: manifest and filesystem-safety validation for unpacked extensions.
 
 ## Thread and message ownership
 
