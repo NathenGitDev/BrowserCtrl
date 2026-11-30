@@ -7,6 +7,8 @@
 #include "gui/browser_window.h"
 #include "profile/browser_store.h"
 #include "extensions/extension_manager.h"
+#include "passwords/password_vault.h"
+#include "settings/browser_settings.h"
 
 int APIENTRY wWinMain(HINSTANCE instance, HINSTANCE, wchar_t*, int show_command) {
   BrowserCtrl::Extensions::ExtensionManager extension_manager;
@@ -20,6 +22,9 @@ int APIENTRY wWinMain(HINSTANCE instance, HINSTANCE, wchar_t*, int show_command)
   if (exit_code >= 0) return exit_code;
 
   BrowserStore store;
+  BrowserCtrl::Passwords::PasswordVault password_vault(store.GetPasswordVaultPath());
+  BrowserCtrl::Settings::BrowserSettingsStore settings_store(store.GetSettingsPath());
+  const auto browser_settings = settings_store.Load();
 
   CefSettings settings;
   // Development scaffold only: enable the Chromium sandbox before release.
@@ -38,6 +43,8 @@ int APIENTRY wWinMain(HINSTANCE instance, HINSTANCE, wchar_t*, int show_command)
   }
 
   BrowserCtrl::GUI::SetBrowserStore(&store);
+  BrowserCtrl::GUI::SetPasswordVault(&password_vault);
+  BrowserCtrl::GUI::SetSettingsStore(&settings_store);
   BrowserCtrl::GUI::SetExtensionManager(&extension_manager);
 
   CefRefPtr<BrowserCtrlHandler> handler(new BrowserCtrlHandler());
@@ -48,10 +55,11 @@ int APIENTRY wWinMain(HINSTANCE instance, HINSTANCE, wchar_t*, int show_command)
   ShowWindow(main_window, show_command);
   UpdateWindow(main_window);
 
-  const auto saved_tabs = store.GetSession();
+  const auto saved_tabs = browser_settings.restore_last_session
+      ? store.GetSession() : std::vector<BrowserEntry>{};
   bool created_any_tab = false;
   if (saved_tabs.empty()) {
-    created_any_tab = handler->CreateTab(L"https://example.com");
+    created_any_tab = handler->CreateTab(browser_settings.home_page);
   } else {
     for (const auto& tab : saved_tabs) {
       if (tab.url.empty()) continue;
