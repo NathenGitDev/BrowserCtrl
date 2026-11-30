@@ -4,6 +4,8 @@
 
 #include <windows.h>
 
+#include <algorithm>
+
 #include <string>
 
 namespace BrowserCtrl::GUI {
@@ -56,7 +58,7 @@ void SaveControls(HWND owner) {
                 L"Northstar Settings", MB_OK | MB_ICONWARNING);
     return;
   }
-  SetWindowTextW(g_status, L"Saved. Startup behavior and home page apply immediately on the next launch.");
+  SetWindowTextW(g_status, L"Saved. New tabs use this home page; startup behavior applies next launch.");
 }
 
 void CreateText(HWND parent, const wchar_t* text, int x, int y,
