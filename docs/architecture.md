@@ -15,7 +15,7 @@ Northstar is a native Windows application. Win32 owns the application windows an
 - `src/vpn/windows_vpn_provider.*`: Windows RAS profile discovery, native connection dialog, phonebook-aware active-connection matching and disconnect requests, RAS/Windows error text, and VPN settings launcher. Northstar does not operate VPN servers or implement its own tunnel protocol.
 - `src/passwords/password_vault.*`: bounded vault serialization, Windows DPAPI encryption/decryption, atomic encrypted-file replacement, and in-memory record lifecycle.
 - `src/passwords/password_generator.*`: cryptographically random password generation through the Windows CNG system RNG.
-- src/settings/browser_settings.*`: persistent home-page and startup-session preferences.
+- `src/settings/browser_settings.*`: persistent home-page and startup-session preferences.
 - `src/settings/settings_validation.*`: HTTP/HTTPS home-page validation shared by settings load and save.
 - `src/adblock/adblock_rules.*`: URL host extraction and the built-in blocked-domain list.
 - `src/gui/browser_window.*`: Win32 window procedures, toolbar controls, menus, keyboard actions, and download-manager window.
