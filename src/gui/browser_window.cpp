@@ -19,6 +19,7 @@
 #include "profile/browser_store.h"
 #include "extensions/extension_manager.h"
 #include "engine/browser_layout.h"
+#include "vpn/system_vpn.h"
 
 namespace BrowserCtrl::GUI {
 namespace {
@@ -66,6 +67,10 @@ constexpr int kAdBlockAddBlockId = 6303;
 constexpr int kAdBlockAddAllowId = 6304;
 constexpr int kAdBlockRemoveId = 6305;
 constexpr int kAdBlockToggleId = 6306;
+constexpr int kVpnMenuId = 1024;
+constexpr int kVpnListId = 6401;
+constexpr int kVpnRefreshId = 6402;
+constexpr int kVpnSettingsId = 6403;
 constexpr int kBookmarkMenuBase = 4000;
 constexpr int kHistoryMenuBase = 5000;
 
@@ -102,6 +107,9 @@ HWND g_adblock_domain_edit = nullptr;
 HWND g_adblock_list = nullptr;
 HWND g_adblock_status = nullptr;
 HWND g_adblock_toggle_button = nullptr;
+HWND g_vpn_window = nullptr;
+HWND g_vpn_list = nullptr;
+HWND g_vpn_status = nullptr;
 HWND g_extensions_list = nullptr;
 HWND g_extension_status = nullptr;
 HWND g_downloads_window = nullptr;
@@ -806,6 +814,111 @@ void ShowAdBlockWindow(HWND owner) {
   }
 }
 
+
+void RefreshVpnWindow() {
+  if (!g_vpn_window || !IsWindow(g_vpn_window) || !g_vpn_list) return;
+  SendMessageW(g_vpn_list, LB_RESETCONTENT, 0, 0);
+  const auto connections = BrowserCtrl::Vpn::GetActiveConnections();
+  if (connections.empty()) {
+    SendMessageW(g_vpn_list, LB_ADDSTRING, 0,
+                 reinterpret_cast<LPARAM>(L"No active Windows VPN connections detected."));
+    SetWindowTextW(g_vpn_status, L"Windows reports no active VPN connection.");
+    return;
+  }
+  for (const auto& name : connections) {
+    SendMessageW(g_vpn_list, LB_ADDSTRING, 0,
+                 reinterpret_cast<LPARAM>(name.c_str()));
+  }
+  SetWindowTextW(g_vpn_status, L"Windows reports these VPN connections as active.");
+}
+
+LRESULT CALLBACK VpnWindowProc(HWND window, UINT message,
+                               WPARAM wparam, LPARAM lparam) {
+  switch (message) {
+    case WM_CREATE:
+      g_vpn_status = CreateWindowExW(
+          0, L"STATIC", L"Checking Windows VPN status...",
+          WS_CHILD | WS_VISIBLE | SS_LEFT,
+          14, 14, 520, 24, window, nullptr, GetModuleHandleW(nullptr), nullptr);
+      g_vpn_list = CreateWindowExW(
+          WS_EX_CLIENTEDGE, L"LISTBOX", L"",
+          WS_CHILD | WS_VISIBLE | WS_VSCROLL | LBS_NOINTEGRALHEIGHT,
+          14, 46, 520, 170, window,
+          reinterpret_cast<HMENU>(static_cast<INT_PTR>(kVpnListId)),
+          GetModuleHandleW(nullptr), nullptr);
+      CreateWindowExW(
+          0, L"BUTTON", L"Open Windows VPN settings",
+          WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+          14, 228, 220, 32, window,
+          reinterpret_cast<HMENU>(static_cast<INT_PTR>(kVpnSettingsId)),
+          GetModuleHandleW(nullptr), nullptr);
+      CreateWindowExW(
+          0, L"BUTTON", L"Refresh status",
+          WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+          244, 228, 130, 32, window,
+          reinterpret_cast<HMENU>(static_cast<INT_PTR>(kVpnRefreshId)),
+          GetModuleHandleW(nullptr), nullptr);
+      CreateWindowExW(
+          0, L"STATIC",
+          L"Northstar uses Windows-managed VPN connections. A provider and configured VPN profile are required. This page does not create a VPN server or guarantee that all traffic is routed through a tunnel.",
+          WS_CHILD | WS_VISIBLE | SS_LEFT,
+          14, 274, 520, 58, window, nullptr, GetModuleHandleW(nullptr), nullptr);
+      if (!g_vpn_status || !g_vpn_list) return -1;
+      RefreshVpnWindow();
+      return 0;
+    case WM_COMMAND:
+      if (LOWORD(wparam) == kVpnRefreshId) {
+        RefreshVpnWindow();
+        return 0;
+      }
+      if (LOWORD(wparam) == kVpnSettingsId) {
+        if (!BrowserCtrl::Vpn::OpenWindowsVpnSettings()) {
+          MessageBoxW(window, L"Windows VPN settings could not be opened.",
+                      L"Northstar VPN", MB_OK | MB_ICONWARNING);
+        }
+        return 0;
+      }
+      return 0;
+    case WM_CLOSE:
+      DestroyWindow(window);
+      return 0;
+    case WM_DESTROY:
+      g_vpn_window = nullptr;
+      g_vpn_list = nullptr;
+      g_vpn_status = nullptr;
+      return 0;
+  }
+  return DefWindowProcW(window, message, wparam, lparam);
+}
+
+void ShowVpnWindow(HWND owner) {
+  if (g_vpn_window && IsWindow(g_vpn_window)) {
+    ShowWindow(g_vpn_window, SW_SHOW);
+    SetForegroundWindow(g_vpn_window);
+    RefreshVpnWindow();
+    return;
+  }
+  WNDCLASSEXW window_class{};
+  window_class.cbSize = sizeof(window_class);
+  window_class.lpfnWndProc = VpnWindowProc;
+  window_class.hInstance = GetModuleHandleW(nullptr);
+  window_class.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+  window_class.hbrBackground = reinterpret_cast<HBRUSH>(COLOR_WINDOW + 1);
+  window_class.lpszClassName = L"NorthstarVpnStatusWindow";
+  if (!RegisterClassExW(&window_class) &&
+      GetLastError() != ERROR_CLASS_ALREADY_EXISTS) return;
+  g_vpn_window = CreateWindowExW(
+      WS_EX_TOOLWINDOW, window_class.lpszClassName, L"Northstar — VPN",
+      WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX,
+      CW_USEDEFAULT, CW_USEDEFAULT, 570, 390, owner, nullptr,
+      window_class.hInstance, nullptr);
+  if (g_vpn_window) {
+    ShowWindow(g_vpn_window, SW_SHOW);
+    UpdateWindow(g_vpn_window);
+    RefreshVpnWindow();
+  }
+}
+
 HMENU CreateMainMenu() {
   HMENU root = CreateMenu();
   HMENU file = CreatePopupMenu();
@@ -841,6 +954,7 @@ HMENU CreateMainMenu() {
   AppendMenuW(tools, MF_STRING, kDownloadsButtonId, L"Downloads\tCtrl+J");
   AppendMenuW(tools, MF_STRING, kExtensionsButtonId, L"Extensions");
   AppendMenuW(tools, MF_STRING, kAdBlockMenuId, L"Ad blocking...");
+  AppendMenuW(tools, MF_STRING, kVpnMenuId, L"VPN status...");
   AppendMenuW(root, MF_POPUP, reinterpret_cast<UINT_PTR>(tools), L"Tools");
   AppendMenuW(help, MF_STRING, kAboutMenuId, L"About Northstar");
   AppendMenuW(root, MF_POPUP, reinterpret_cast<UINT_PTR>(help), L"Help");
@@ -1165,6 +1279,10 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
       }
       if (command == kAdBlockMenuId) {
         ShowAdBlockWindow(window);
+        return 0;
+      }
+      if (command == kVpnMenuId) {
+        ShowVpnWindow(window);
         return 0;
       }
       if (command == kExitMenuId) {
