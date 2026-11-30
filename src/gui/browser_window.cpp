@@ -805,8 +805,8 @@ LRESULT CALLBACK AdBlockWindowProc(HWND window, UINT message,
   switch (message) {
     case WM_CREATE:
       g_adblock_domain_edit = CreateWindowExW(
-          WS_EX_CLIENTEDGE, L"EDIT", L"", WS_CHILD | WS_VISIBLE |
-          ES_AUTOHSCROLL, 12, 12, 420, 28, window,
+          WS_EX_CLIENTEDGE, L"EDIT", L"", WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_AUTOHSCROLL,
+          12, 12, 420, 28, window,
           reinterpret_cast<HMENU>(static_cast<INT_PTR>(kAdBlockDomainEditId)),
           GetModuleHandleW(nullptr), nullptr);
       CreateWindowExW(0, L"BUTTON", L"Block domain", WS_CHILD | WS_VISIBLE |
@@ -818,7 +818,7 @@ LRESULT CALLBACK AdBlockWindowProc(HWND window, UINT message,
           reinterpret_cast<HMENU>(static_cast<INT_PTR>(kAdBlockAddAllowId)),
           GetModuleHandleW(nullptr), nullptr);
       g_adblock_list = CreateWindowExW(
-          WS_EX_CLIENTEDGE, L"LISTBOX", L"", WS_CHILD | WS_VISIBLE |
+          WS_EX_CLIENTEDGE, L"LISTBOX", L"", WS_CHILD | WS_VISIBLE | WS_TABSTOP |
           WS_VSCROLL | LBS_NOTIFY | LBS_NOINTEGRALHEIGHT,
           12, 52, 656, 260, window,
           reinterpret_cast<HMENU>(static_cast<INT_PTR>(kAdBlockListId)),
@@ -1037,7 +1037,7 @@ LRESULT CALLBACK VpnWindowProc(HWND window, UINT message,
           14, 42, 520, 20, window, nullptr, GetModuleHandleW(nullptr), nullptr);
       g_vpn_list = CreateWindowExW(
           WS_EX_CLIENTEDGE, L"LISTBOX", L"",
-          WS_CHILD | WS_VISIBLE | WS_VSCROLL | WS_HSCROLL |
+          WS_CHILD | WS_VISIBLE | WS_TABSTOP | WS_VSCROLL | WS_HSCROLL |
               LBS_NOINTEGRALHEIGHT | LBS_NOTIFY,
           14, 64, 520, 142, window,
           reinterpret_cast<HMENU>(static_cast<INT_PTR>(kVpnListId)),
