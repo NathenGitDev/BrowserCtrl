@@ -181,7 +181,7 @@ def check_native_ui(root=ROOT):
         errors.append("native menu shortcut labels must use a real tab separator")
     if r'L"New tab\\tCtrl+T"' in gui:
         errors.append("native menu labels must not display literal backslash-t text")
-    for breakpoint in ("width < 840", "width < 600", "width < 420"):
+    for breakpoint in ("width < 940", "width < 600", "width < 420"):
         if breakpoint not in gui:
             errors.append(f"native browser controls are missing responsive breakpoint: {breakpoint}")
     return errors
@@ -343,6 +343,12 @@ def check_vpn_module_boundaries(root=ROOT):
     if ("does not collect or store VPN passwords" not in gui or
             "does not prove that every app" not in gui):
         errors.append("VPN UI must explain credential handling and routing limitations")
+    if ("kVpnToolbarButtonId" not in gui or "RefreshVpnToolbar" not in gui or
+            "kVpnStatusIntervalMs" not in gui or
+            "SetTimer(window, kVpnStatusTimerId" not in gui or
+            "case WM_TIMER" not in gui or
+            "KillTimer(window, kVpnStatusTimerId" not in gui):
+        errors.append("VPN toolbar must show polled Windows connection status and clean up its timer")
     if '"src/vpn": ("system_vpn.h", "system_vpn.cpp",' not in layout:
         errors.append("VPN source files are missing from the declared project layout")
     return errors
