@@ -346,6 +346,9 @@ def check_vpn_module_boundaries(root=ROOT):
             "previous_selection.phonebook_path.c_str()" not in gui or
             "Default phonebook" not in gui):
         errors.append("VPN profile UI must distinguish duplicate names by phonebook identity")
+    if ("WS_HSCROLL" not in gui or "LB_SETHORIZONTALEXTENT" not in gui or
+            "GetTextExtentPoint32W" not in gui):
+        errors.append("VPN profile list must allow users to inspect full phonebook paths")
     if ("FormatMessageW" not in provider_source or
             "ERROR_CANCELLED" not in provider_source or
             "Connection failed:" not in gui or
