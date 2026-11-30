@@ -73,6 +73,7 @@ target_link_libraries(BrowserCtrl PRIVATE
   shell32
   ole32
   rasapi32
+  rasdlg
 )
 
 if(DEFINED CEF_STANDARD_LIBS)
