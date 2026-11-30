@@ -2,6 +2,7 @@
 
 #include "include/cef_browser.h"
 #include "include/cef_download_handler.h"
+#include "include/cef_request.h"
 #include "include/internal/cef_types_runtime.h"
 #include "privacy/privacy_context.h"
 #include "engine/browser_layout.h"
@@ -257,6 +258,35 @@ CefRefPtr<CefKeyboardHandler> BrowserCtrlHandler::GetKeyboardHandler() {
 
 CefRefPtr<CefDownloadHandler> BrowserCtrlHandler::GetDownloadHandler() {
   return this;
+}
+
+CefRefPtr<CefRequestHandler> BrowserCtrlHandler::GetRequestHandler() {
+  return this;
+}
+
+CefRefPtr<CefResourceRequestHandler>
+BrowserCtrlHandler::GetResourceRequestHandler(
+    CefRefPtr<CefBrowser> browser, CefRefPtr<CefFrame> frame,
+    CefRefPtr<CefRequest> request, bool is_navigation, bool is_download,
+    const CefString& request_initiator, bool& disable_default_handling) {
+  disable_default_handling = false;
+  if (is_download || !ad_blocker_.IsEnabled()) return nullptr;
+  return this;
+}
+
+CefResourceRequestHandler::ReturnValue
+BrowserCtrlHandler::OnBeforeResourceLoad(
+    CefRefPtr<CefBrowser> browser, CefRefPtr<CefFrame> frame,
+    CefRefPtr<CefRequest> request, CefRefPtr<CefCallback> callback) {
+  if (!request) return RV_CONTINUE;
+
+  const bool main_frame_navigation =
+      frame && frame->IsMain() && request->GetResourceType() == RT_MAIN_FRAME;
+  if (ad_blocker_.ShouldBlockUrl(request->GetURL().ToWString(),
+                                 main_frame_navigation, false)) {
+    return RV_CANCEL;
+  }
+  return RV_CONTINUE;
 }
 
 bool BrowserCtrlHandler::OnBeforePopup(
