@@ -131,7 +131,7 @@ BrowserStore* g_store = nullptr;
 BrowserCtrl::Extensions::ExtensionManager* g_extension_manager = nullptr;
 std::vector<BrowserEntry> g_menu_entries;
 std::vector<BrowserDownloadInfo> g_visible_downloads;
-std::vector<std::wstring> g_vpn_entries;
+std::vector<BrowserCtrl::Vpn::VpnProfile> g_vpn_entries;
 HWND g_tab_control = nullptr;
 bool g_session_saved = false;
 BrowserCtrlHandler* g_handler = nullptr;
@@ -837,7 +837,7 @@ void UpdateVpnButtons() {
   if (valid) {
     const auto connections = BrowserCtrl::Vpn::GetActiveConnections();
     active = ContainsVpnEntry(
-        connections, g_vpn_entries[static_cast<size_t>(selected)]);
+        connections, g_vpn_entries[static_cast<size_t>(selected)].name);
   }
   if (g_vpn_connect_button)
     EnableWindow(g_vpn_connect_button, valid && !active);
@@ -852,7 +852,7 @@ void RefreshVpnWindow() {
       SendMessageW(g_vpn_list, LB_GETCURSEL, 0, 0);
   if (previous_index >= 0 &&
       static_cast<size_t>(previous_index) < g_vpn_entries.size()) {
-    previous_selection = g_vpn_entries[static_cast<size_t>(previous_index)];
+    previous_selection = g_vpn_entries[static_cast<size_t>(previous_index)].name;
   }
 
   g_vpn_entries = BrowserCtrl::Vpn::GetConfiguredVpnEntries();
@@ -870,7 +870,7 @@ void RefreshVpnWindow() {
 
   int selection = 0;
   for (size_t i = 0; i < g_vpn_entries.size(); ++i) {
-    const auto& name = g_vpn_entries[i];
+    const auto& name = g_vpn_entries[i].name;
     const bool connected = ContainsVpnEntry(active, name);
     const std::wstring label =
         name + (connected ? L"  — Connected" : L"  — Disconnected");
@@ -982,7 +982,7 @@ LRESULT CALLBACK VpnWindowProc(HWND window, UINT message,
             static_cast<size_t>(selected) >= g_vpn_entries.size()) return 0;
         DWORD error_code = ERROR_SUCCESS;
         if (!BrowserCtrl::Vpn::DisconnectEntry(
-                g_vpn_entries[static_cast<size_t>(selected)], &error_code)) {
+                g_vpn_entries[static_cast<size_t>(selected)].name, &error_code)) {
           const std::wstring message = BrowserCtrl::Vpn::GetErrorText(error_code);
           MessageBoxW(window, message.c_str(), L"Northstar VPN",
                       MB_OK | MB_ICONWARNING);
