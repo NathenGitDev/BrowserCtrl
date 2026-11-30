@@ -5,8 +5,11 @@
 namespace BrowserCtrl::Engine {
 
 void ConfigureBrowserWindow(CefWindowInfo& window_info, HWND parent,
-                            const RECT& client_bounds) {
-  const RECT bounds = GetBrowserContentBounds(client_bounds);
+                            const RECT& client_bounds,
+                            bool vertical_tabs_enabled,
+                            int vertical_tabs_width) {
+  const RECT bounds = GetBrowserContentBounds(
+      client_bounds, vertical_tabs_enabled, vertical_tabs_width);
   window_info.SetAsChild(
       parent,
       CefRect(bounds.left, bounds.top, bounds.right - bounds.left,
