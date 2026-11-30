@@ -229,6 +229,12 @@ def check_gui_module_boundaries(root=ROOT):
     if ("DrawThemedTabItem" not in theme_header or "SetWindowTheme" not in theme_source or
             "DwmSetWindowAttribute" not in theme_source):
         errors.append("shared UI theme must provide custom tabs and Windows dark-mode styling")
+    if "DrawThemedPanel" not in theme_header or "DrawThemedPanel" not in theme_source:
+        errors.append("shared UI theme must provide reusable rounded settings panels")
+    for source in ("src/gui/settings_window.cpp", "src/gui/password_manager_window.cpp"):
+        content = (root / source).read_text(encoding="utf-8")
+        if "SS_OWNERDRAW" not in content or "DrawThemedPanel" not in content:
+            errors.append(f"utility window is missing custom surface panels: {source}")
     for source in ("src/gui/browser_window.cpp", "src/gui/settings_window.cpp",
                    "src/gui/password_manager_window.cpp"):
         content = (root / source).read_text(encoding="utf-8")
