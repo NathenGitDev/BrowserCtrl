@@ -197,6 +197,21 @@ def check_native_ui(root=ROOT):
             errors.append(f"icon-led browser toolbar is missing: {required}")
     if "SetMenu(window" in gui:
         errors.append("browser chrome should use the compact toolbar menu instead of a legacy menu bar")
+    if (r'value.find_first_not_of(L" \t\r\n")' not in gui or
+            r'value.find_last_not_of(L" \t\r\n")' not in gui or
+            r'value.find_first_not_of(L" \\t\\r\\n")' in gui or
+            r'value.find_last_not_of(L" \\t\\r\\n")' in gui):
+        errors.append("ad-block domain input must trim whitespace without stripping valid domain suffix characters")
+    for proc, minimum_width, minimum_height in (
+            ("DownloadsWindowProc", 640, 420),
+            ("ExtensionsWindowProc", 640, 400)):
+        start = gui.find(f"LRESULT CALLBACK {proc}")
+        end = gui.find("\\n}", start)
+        section = gui[start:end] if start >= 0 and end >= 0 else ""
+        if ("case WM_GETMINMAXINFO" not in section or
+                f"ptMinTrackSize.x = {minimum_width}" not in section or
+                f"ptMinTrackSize.y = {minimum_height}" not in section):
+            errors.append(f"{proc} must enforce a usable minimum window size")
     for breakpoint in ("width < 940", "width < 590", "width < 420"):
         if breakpoint not in gui:
             errors.append(f"native browser controls are missing responsive breakpoint: {breakpoint}")
@@ -449,6 +464,12 @@ def check_password_manager_and_settings(root=ROOT):
             "Copy password" not in password_ui or
             "Generate" not in password_ui):
         errors.append("native Tools menu must connect the password manager and its copy/generate actions")
+    if ("ptMinTrackSize.x = 760" not in password_ui or
+            "ptMinTrackSize.y = 520" not in password_ui):
+        errors.append("password manager must enforce a minimum size that keeps its editor usable")
+    if ("ptMinTrackSize.x = 760" not in settings_ui or
+            "ptMinTrackSize.y = 560" not in settings_ui):
+        errors.append("settings center must enforce a minimum size that keeps its sidebar and content panel usable")
     if "No separate master password" not in password_ui:
         errors.append("password manager must disclose that DPAPI is not a separate master-password vault")
     if "g_vault->Lock()" not in password_ui:
