@@ -52,6 +52,9 @@ class RepositoryCheckTests(unittest.TestCase):
     def test_native_menus_tabs_and_report_lists(self):
         self.assertEqual(check_repo.check_native_ui(), [])
 
+    def test_edit_control_keyboard_shortcuts(self):
+        self.assertEqual(check_repo.check_native_ui(), [])
+
 
 if __name__ == "__main__":
     unittest.main()
