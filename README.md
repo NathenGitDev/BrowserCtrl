@@ -140,10 +140,18 @@ This includes the persistent Chromium cache, bookmarks, history, session, downlo
         ├── gui/
         │   ├── browser_window.h/.cpp
         │   ├── address_utils.h/.cpp
-        │   └── list_view_utils.h/.cpp
+        │   ├── list_view_utils.h/.cpp
+        │   ├── password_manager_window.h/.cpp
+        │   └── settings_window.h/.cpp
         ├── privacy/
         │   ├── privacy_context.h/.cpp
         │   └── privacy_policy.h/.cpp
+        ├── passwords/
+        │   ├── password_vault.h/.cpp
+        │   └── password_generator.h/.cpp
+        ├── settings/
+        │   ├── browser_settings.h/.cpp
+        │   └── settings_validation.h/.cpp
         ├── profile/
         │   ├── browser_store.h/.cpp
         │   └── profile_paths.h/.cpp
@@ -159,6 +167,6 @@ See [docs/development.md](docs/development.md) for module boundaries and the ste
 
 **This is an early browser prototype, not a daily-driver browser and not ready to distribute.** The Chromium sandbox is currently disabled in startup configuration and must be correctly enabled and verified before release. Browser windows use CEF's Chrome style to enable extension support. Do not use this build for sensitive accounts or untrusted browsing.
 
-Private mode does not conceal activity from websites or network operators, and downloaded files remain on disk. Extension support is an initial CEF integration, not full Chrome Web Store compatibility. There is not yet a polished general settings page, password manager, sync, site-permission controls, configurable download location, or complete bookmark/history management UI. URL retry reuses the saved URL; it cannot recreate POST/form submissions or expired signed URLs.
+Private mode does not conceal activity from websites or network operators, and downloaded files remain on disk. Extension support is an initial CEF integration, not full Chrome Web Store compatibility. Password manager limitations include no separate master password, sync, or website autofill. Settings currently cover the home page and startup behavior; sync, site-permission controls, configurable download location, and complete bookmark/history management UI are not yet implemented. URL retry reuses the saved URL; it cannot recreate POST/form submissions or expired signed URLs.
 
 CEF and Chromium have their own license and notice requirements. Review the license files included with the CEF distribution before shipping Northstar.
