@@ -19,6 +19,16 @@ Northstar is an experimental native Windows browser built with **C++ and Chromiu
 - Built-in network-level ad and tracker request blocking with persistent custom rules and preferences
 - Windows VPN profile discovery, connect, and disconnect through Windows RAS
 - Live toolbar indicator that polls Windows-reported VPN connection state and opens the VPN manager
+- Native password manager with a locally DPAPI-encrypted vault and cryptographically random password generation
+- General settings page for the home page and startup session behavior
+
+## Password manager and settings
+
+Open **Tools → Password manager...** to add, edit, remove, reveal, copy, or generate password entries. The vault is stored in `%LOCALAPPDATA%/BrowserCtrl/password-vault.bin` and encrypted with Windows DPAPI for the current Windows user. The vault is decrypted only while its window is open and is cleared from the application's in-memory model when that window closes.
+
+**Security limitation:** this first version does not use a separate master password, does not sync, and does not automatically fill website forms. DPAPI ties the encrypted file to the Windows user account; it is not a defense against malware or another process already running as that same user. Copying a password places it on the Windows clipboard, where it remains until another application replaces or clears it. Northstar is still an experimental browser and should not be used for sensitive accounts until its Chromium sandbox and Windows build are properly verified.
+
+Open **Tools → Settings...** to choose an HTTP or HTTPS home page and whether startup restores the previous session or opens the home page. New tabs use the configured home page. Settings are stored separately in `%LOCALAPPDATA%/BrowserCtrl/settings.ini`; changing the startup option affects the next launch.
 
 ## Private browsing
 
