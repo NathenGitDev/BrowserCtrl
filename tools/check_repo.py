@@ -172,6 +172,9 @@ def check_native_ui(root=ROOT):
         errors.append("native menu shortcut labels must use a real tab separator")
     if String.raw`L"New tab\\tCtrl+T"` in gui:
         errors.append("native menu labels must not display literal backslash-t text")
+    for breakpoint in ("width < 840", "width < 600", "width < 420"):
+        if breakpoint not in gui:
+            errors.append(f"native browser controls are missing responsive breakpoint: {breakpoint}")
     return errors
 
 
