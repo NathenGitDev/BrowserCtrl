@@ -59,6 +59,13 @@ constexpr int kOpenExtensionFolderId = 6205;
 constexpr int kExitMenuId = 1020;
 constexpr int kFindMenuId = 1021;
 constexpr int kAboutMenuId = 1022;
+constexpr int kAdBlockMenuId = 1023;
+constexpr int kAdBlockDomainEditId = 6301;
+constexpr int kAdBlockListId = 6302;
+constexpr int kAdBlockAddBlockId = 6303;
+constexpr int kAdBlockAddAllowId = 6304;
+constexpr int kAdBlockRemoveId = 6305;
+constexpr int kAdBlockToggleId = 6306;
 constexpr int kBookmarkMenuBase = 4000;
 constexpr int kHistoryMenuBase = 5000;
 
@@ -90,6 +97,11 @@ HWND g_downloads_button = nullptr;
 HWND g_private_tab_button = nullptr;
 HWND g_extensions_button = nullptr;
 HWND g_extensions_window = nullptr;
+HWND g_adblock_window = nullptr;
+HWND g_adblock_domain_edit = nullptr;
+HWND g_adblock_list = nullptr;
+HWND g_adblock_status = nullptr;
+HWND g_adblock_toggle_button = nullptr;
 HWND g_extensions_list = nullptr;
 HWND g_extension_status = nullptr;
 HWND g_downloads_window = nullptr;
@@ -643,6 +655,156 @@ void PopulateEntryMenu(HMENU menu, bool bookmarks) {
   }
 }
 
+
+void RefreshAdBlockWindow() {
+  if (!g_adblock_window || !IsWindow(g_adblock_window) ||
+      !g_adblock_list || !g_handler) return;
+  SendMessageW(g_adblock_list, LB_RESETCONTENT, 0, 0);
+  for (const auto& domain : g_handler->GetCustomBlockedDomains()) {
+    const std::wstring item = L"Block: " + domain;
+    SendMessageW(g_adblock_list, LB_ADDSTRING, 0,
+                 reinterpret_cast<LPARAM>(item.c_str()));
+  }
+  for (const auto& domain : g_handler->GetAllowedDomains()) {
+    const std::wstring item = L"Allow: " + domain;
+    SendMessageW(g_adblock_list, LB_ADDSTRING, 0,
+                 reinterpret_cast<LPARAM>(item.c_str()));
+  }
+  const bool enabled = g_handler->IsAdBlockEnabled();
+  const std::wstring status = std::wstring(enabled ? L"Enabled" : L"Disabled") +
+      L"  |  Blocked requests this session: " +
+      std::to_wstring(g_handler->GetBlockedRequestCount());
+  SetWindowTextW(g_adblock_status, status.c_str());
+  SetWindowTextW(g_adblock_toggle_button,
+                 enabled ? L"Disable ad blocking" : L"Enable ad blocking");
+}
+
+std::wstring ReadAdBlockDomain() {
+  wchar_t buffer[256]{};
+  GetWindowTextW(g_adblock_domain_edit, buffer,
+                 static_cast<int>(std::size(buffer)));
+  std::wstring value(buffer);
+  const size_t first = value.find_first_not_of(L" \\t\\r\\n");
+  if (first == std::wstring::npos) return {};
+  const size_t last = value.find_last_not_of(L" \\t\\r\\n");
+  return value.substr(first, last - first + 1);
+}
+
+LRESULT CALLBACK AdBlockWindowProc(HWND window, UINT message,
+                                   WPARAM wparam, LPARAM lparam) {
+  switch (message) {
+    case WM_CREATE:
+      g_adblock_domain_edit = CreateWindowExW(
+          WS_EX_CLIENTEDGE, L"EDIT", L"", WS_CHILD | WS_VISIBLE |
+          ES_AUTOHSCROLL, 12, 12, 420, 28, window,
+          reinterpret_cast<HMENU>(static_cast<INT_PTR>(kAdBlockDomainEditId)),
+          GetModuleHandleW(nullptr), nullptr);
+      CreateWindowExW(0, L"BUTTON", L"Block domain", WS_CHILD | WS_VISIBLE |
+          BS_PUSHBUTTON, 442, 12, 110, 28, window,
+          reinterpret_cast<HMENU>(static_cast<INT_PTR>(kAdBlockAddBlockId)),
+          GetModuleHandleW(nullptr), nullptr);
+      CreateWindowExW(0, L"BUTTON", L"Allow domain", WS_CHILD | WS_VISIBLE |
+          BS_PUSHBUTTON, 558, 12, 110, 28, window,
+          reinterpret_cast<HMENU>(static_cast<INT_PTR>(kAdBlockAddAllowId)),
+          GetModuleHandleW(nullptr), nullptr);
+      g_adblock_list = CreateWindowExW(
+          WS_EX_CLIENTEDGE, L"LISTBOX", L"", WS_CHILD | WS_VISIBLE |
+          WS_VSCROLL | LBS_NOTIFY | LBS_NOINTEGRALHEIGHT,
+          12, 52, 656, 260, window,
+          reinterpret_cast<HMENU>(static_cast<INT_PTR>(kAdBlockListId)),
+          GetModuleHandleW(nullptr), nullptr);
+      g_adblock_toggle_button = CreateWindowExW(
+          0, L"BUTTON", L"Disable ad blocking", WS_CHILD | WS_VISIBLE |
+          BS_PUSHBUTTON, 12, 324, 160, 30, window,
+          reinterpret_cast<HMENU>(static_cast<INT_PTR>(kAdBlockToggleId)),
+          GetModuleHandleW(nullptr), nullptr);
+      CreateWindowExW(0, L"BUTTON", L"Remove selected", WS_CHILD | WS_VISIBLE |
+          BS_PUSHBUTTON, 182, 324, 140, 30, window,
+          reinterpret_cast<HMENU>(static_cast<INT_PTR>(kAdBlockRemoveId)),
+          GetModuleHandleW(nullptr), nullptr);
+      g_adblock_status = CreateWindowExW(
+          0, L"STATIC", L"", WS_CHILD | WS_VISIBLE | SS_LEFT,
+          12, 366, 656, 24, window, nullptr, GetModuleHandleW(nullptr), nullptr);
+      if (!g_adblock_domain_edit || !g_adblock_list ||
+          !g_adblock_toggle_button || !g_adblock_status) return -1;
+      RefreshAdBlockWindow();
+      return 0;
+    case WM_COMMAND: {
+      if (!g_handler) return 0;
+      const int command = LOWORD(wparam);
+      if (command == kAdBlockToggleId) {
+        g_handler->SetAdBlockEnabled(!g_handler->IsAdBlockEnabled());
+        RefreshAdBlockWindow();
+      } else if (command == kAdBlockAddBlockId ||
+                 command == kAdBlockAddAllowId) {
+        const std::wstring domain = ReadAdBlockDomain();
+        const bool added = command == kAdBlockAddBlockId
+            ? g_handler->AddBlockedDomain(domain)
+            : g_handler->AddAllowedDomain(domain);
+        if (added) {
+          SetWindowTextW(g_adblock_domain_edit, L"");
+          RefreshAdBlockWindow();
+        } else {
+          MessageBoxW(window, L"Enter a valid domain name, such as example.com.",
+                      L"Northstar ad blocking", MB_OK | MB_ICONINFORMATION);
+        }
+      } else if (command == kAdBlockRemoveId) {
+        const LRESULT selected = SendMessageW(g_adblock_list, LB_GETCURSEL, 0, 0);
+        if (selected != LB_ERR) {
+          wchar_t buffer[300]{};
+          SendMessageW(g_adblock_list, LB_GETTEXT, selected,
+                       reinterpret_cast<LPARAM>(buffer));
+          const std::wstring item(buffer);
+          if (item.rfind(L"Block: ", 0) == 0)
+            g_handler->RemoveBlockedDomain(item.substr(7));
+          else if (item.rfind(L"Allow: ", 0) == 0)
+            g_handler->RemoveAllowedDomain(item.substr(7));
+          RefreshAdBlockWindow();
+        }
+      }
+      return 0;
+    }
+    case WM_CLOSE:
+      DestroyWindow(window);
+      return 0;
+    case WM_DESTROY:
+      g_adblock_window = nullptr;
+      g_adblock_domain_edit = nullptr;
+      g_adblock_list = nullptr;
+      g_adblock_status = nullptr;
+      g_adblock_toggle_button = nullptr;
+      return 0;
+  }
+  return DefWindowProcW(window, message, wparam, lparam);
+}
+
+void ShowAdBlockWindow(HWND owner) {
+  if (g_adblock_window && IsWindow(g_adblock_window)) {
+    ShowWindow(g_adblock_window, SW_SHOW);
+    SetForegroundWindow(g_adblock_window);
+    RefreshAdBlockWindow();
+    return;
+  }
+  WNDCLASSEXW window_class{};
+  window_class.cbSize = sizeof(window_class);
+  window_class.lpfnWndProc = AdBlockWindowProc;
+  window_class.hInstance = GetModuleHandleW(nullptr);
+  window_class.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+  window_class.hbrBackground = reinterpret_cast<HBRUSH>(COLOR_WINDOW + 1);
+  window_class.lpszClassName = L"NorthstarAdBlockSettingsWindow";
+  if (!RegisterClassExW(&window_class) &&
+      GetLastError() != ERROR_CLASS_ALREADY_EXISTS) return;
+  g_adblock_window = CreateWindowExW(
+      WS_EX_TOOLWINDOW, window_class.lpszClassName, L"Northstar — Ad blocking",
+      WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX,
+      CW_USEDEFAULT, CW_USEDEFAULT, 700, 440, owner, nullptr,
+      window_class.hInstance, nullptr);
+  if (g_adblock_window) {
+    ShowWindow(g_adblock_window, SW_SHOW);
+    UpdateWindow(g_adblock_window);
+  }
+}
+
 HMENU CreateMainMenu() {
   HMENU root = CreateMenu();
   HMENU file = CreatePopupMenu();
@@ -677,6 +839,7 @@ HMENU CreateMainMenu() {
   AppendMenuW(root, MF_POPUP, reinterpret_cast<UINT_PTR>(bookmarks), L"Bookmarks");
   AppendMenuW(tools, MF_STRING, kDownloadsButtonId, L"Downloads\tCtrl+J");
   AppendMenuW(tools, MF_STRING, kExtensionsButtonId, L"Extensions");
+  AppendMenuW(tools, MF_STRING, kAdBlockMenuId, L"Ad blocking...");
   AppendMenuW(root, MF_POPUP, reinterpret_cast<UINT_PTR>(tools), L"Tools");
   AppendMenuW(help, MF_STRING, kAboutMenuId, L"About Northstar");
   AppendMenuW(root, MF_POPUP, reinterpret_cast<UINT_PTR>(help), L"Help");
@@ -997,6 +1160,10 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
       const int command = LOWORD(wparam);
       if (command == kExtensionsButtonId) {
         ShowExtensionsWindow(window);
+        return 0;
+      }
+      if (command == kAdBlockMenuId) {
+        ShowAdBlockWindow(window);
         return 0;
       }
       if (command == kExitMenuId) {
