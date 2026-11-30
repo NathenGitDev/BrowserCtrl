@@ -439,7 +439,10 @@ bool BrowserCtrlHandler::OnPreKeyEvent(CefRefPtr<CefBrowser> browser,
   const bool alt = (event.modifiers & EVENTFLAG_ALT_DOWN) != 0;
   int action = 0;
   if (control && shift && event.windows_key_code == 'N') action = 24;
+  else if (control && shift && event.windows_key_code == 'V') action = 25;
+  else if (event.windows_key_code == VK_F6) action = 26;
   else if (control && event.windows_key_code == 'L') action = 1;
+  else if (alt && event.windows_key_code == 'D') action = 1;
   else if (control && event.windows_key_code == 'T') action = 2;
   else if (control && event.windows_key_code == 'W') action = 3;
   else if (control && event.windows_key_code == 'R') action = 4;
@@ -448,7 +451,10 @@ bool BrowserCtrlHandler::OnPreKeyEvent(CefRefPtr<CefBrowser> browser,
   else if (control && event.windows_key_code == VK_OEM_MINUS) action = 21;
   else if (control && event.windows_key_code == '0') action = 22;
   else if (control && event.windows_key_code == 'J') action = 23;
-  else if (control && event.windows_key_code == VK_TAB) action = shift ? 6 : 5;
+  else if (control && (event.windows_key_code == VK_TAB ||
+                       event.windows_key_code == VK_NEXT))
+    action = shift ? 6 : 5;
+  else if (control && event.windows_key_code == VK_PRIOR) action = 6;
   else if (alt && event.windows_key_code == VK_LEFT) action = 7;
   else if (alt && event.windows_key_code == VK_RIGHT) action = 8;
   else if (event.windows_key_code == VK_F5) action = 9;
