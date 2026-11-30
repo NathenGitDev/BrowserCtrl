@@ -89,11 +89,6 @@ bool GetSelectedEntry(BrowserCtrl::Passwords::PasswordEntry& entry) {
   if (selected < 0 || static_cast<size_t>(selected) >= g_visible_ids.size())
     return false;
   const auto& entries = g_vault->GetEntries();
-  const auto found = std::find_if(entries.begin(), entries.end(),
-      [&selected](const BrowserCtrl::Passwords::PasswordEntry&) {
-        return false;
-      });
-  (void)found;
   const std::wstring& id = g_visible_ids[static_cast<size_t>(selected)];
   const auto match = std::find_if(entries.begin(), entries.end(),
       [&id](const BrowserCtrl::Passwords::PasswordEntry& candidate) {
@@ -154,8 +149,10 @@ void SaveEditor(HWND owner) {
     return;
   }
 
-  const bool changed = entry.id.empty()
-      ? g_vault->Add(entry) : g_vault->Update(entry);
+  const bool is_new = entry.id.empty();
+  const bool changed = is_new ? g_vault->Add(entry) : g_vault->Update(entry);
+  if (is_new && changed && !g_vault->GetEntries().empty())
+    entry.id = g_vault->GetEntries().back().id;
   if (!changed) {
     MessageBoxW(owner, L"The password entry could not be updated.",
                 L"Northstar Password Manager", MB_OK | MB_ICONWARNING);
@@ -351,6 +348,11 @@ LRESULT CALLBACK PasswordWindowProc(HWND window, UINT message,
       return 0;
     }
     case WM_CLOSE:
+      if (g_title) SetWindowTextW(g_title, L"");
+      if (g_website) SetWindowTextW(g_website, L"");
+      if (g_username) SetWindowTextW(g_username, L"");
+      if (g_password) SetWindowTextW(g_password, L"");
+      if (g_notes) SetWindowTextW(g_notes, L"");
       if (g_vault) g_vault->Lock();
       DestroyWindow(window);
       return 0;
