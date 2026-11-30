@@ -1347,8 +1347,10 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
     case WM_CREATE: {
       g_tab_control = CreateWindowExW(
           0, WC_TABCONTROLW, nullptr,
-          WS_CHILD | WS_VISIBLE | WS_TABSTOP | TCS_SINGLELINE | TCS_FOCUSONBUTTONDOWN,
+          WS_CHILD | WS_VISIBLE | WS_TABSTOP | TCS_SINGLELINE | TCS_FOCUSONBUTTONDOWN |
+              TCS_OWNERDRAWFIXED,
           8, 3, 1170, 30, window, nullptr, GetModuleHandleW(nullptr), nullptr);
+      if (g_tab_control) TabCtrl_SetItemSize(g_tab_control, 188, 30);
       g_new_tab_button = CreateWindowExW(
           0, L"BUTTON", L"+", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
           0, 3, 36, 28, window,
@@ -1480,6 +1482,10 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
       else if (menu == g_bookmarks_menu) PopulateEntryMenu(menu, true);
       return 0;
     }
+    case WM_DRAWITEM:
+      if (DrawThemedTabItem(reinterpret_cast<const DRAWITEMSTRUCT*>(lparam)))
+        return TRUE;
+      break;
     case WM_NOTIFY: {
       const auto* header = reinterpret_cast<const NMHDR*>(lparam);
       if (header && header->hwndFrom == g_tab_control &&
