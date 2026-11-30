@@ -14,6 +14,8 @@
 #include "include/cef_load_handler.h"
 #include "include/cef_keyboard_handler.h"
 #include "include/cef_download_handler.h"
+#include "include/cef_request_handler.h"
+#include "adblock/adblocker.h"
 
 struct BrowserDownloadInfo {
   int identifier = -1;
@@ -48,7 +50,9 @@ class BrowserCtrlHandler final : public CefClient,
                                  public CefDisplayHandler,
                                  public CefLoadHandler,
                                  public CefKeyboardHandler,
-                                 public CefDownloadHandler {
+                                 public CefDownloadHandler,
+                                 public CefRequestHandler,
+                                 public CefResourceRequestHandler {
  public:
   BrowserCtrlHandler() = default;
 
@@ -77,6 +81,15 @@ class BrowserCtrlHandler final : public CefClient,
   CefRefPtr<CefLoadHandler> GetLoadHandler() override;
   CefRefPtr<CefKeyboardHandler> GetKeyboardHandler() override;
   CefRefPtr<CefDownloadHandler> GetDownloadHandler() override;
+  CefRefPtr<CefRequestHandler> GetRequestHandler() override;
+  CefRefPtr<CefResourceRequestHandler> GetResourceRequestHandler(
+      CefRefPtr<CefBrowser> browser, CefRefPtr<CefFrame> frame,
+      CefRefPtr<CefRequest> request, bool is_navigation, bool is_download,
+      const CefString& request_initiator,
+      bool& disable_default_handling) override;
+  CefResourceRequestHandler::ReturnValue OnBeforeResourceLoad(
+      CefRefPtr<CefBrowser> browser, CefRefPtr<CefFrame> frame,
+      CefRefPtr<CefRequest> request, CefRefPtr<CefCallback> callback) override;
   bool OnBeforePopup(CefRefPtr<CefBrowser> browser,
                      CefRefPtr<CefFrame> frame,
                      int popup_id,
@@ -151,6 +164,7 @@ class BrowserCtrlHandler final : public CefClient,
   size_t pending_creations_ = 0;
   size_t pending_private_creations_ = 0;
   CefRefPtr<CefRequestContext> private_context_;
+  BrowserCtrl::AdBlock::AdBlocker ad_blocker_;
 
   IMPLEMENT_REFCOUNTING(BrowserCtrlHandler);
 };
