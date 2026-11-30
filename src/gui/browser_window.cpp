@@ -22,7 +22,7 @@
 #include "vpn/system_vpn.h"
 #include "password_manager_window.h"
 #include "settings_window.h"
-#include "tabs/vertical_tabs.h"
+#include "tabs/vertical_tabs_model.h"
 #include "passwords/password_vault.h"
 #include "settings/browser_settings.h"
 #include "ui_theme.h"
@@ -157,8 +157,7 @@ HWND g_tab_control = nullptr;
 HWND g_vertical_tabs_list = nullptr;
 HWND g_vertical_tabs_heading = nullptr;
 std::vector<int> g_vertical_tab_ids;
-bool g_vertical_tabs_enabled = false;
-int g_vertical_tabs_width = BrowserCtrl::Tabs::kDefaultVerticalTabsWidth;
+BrowserCtrl::Tabs::VerticalTabsState g_vertical_tabs;
 bool g_find_bar_visible = false;
 bool g_session_saved = false;
 BrowserCtrlHandler* g_handler = nullptr;
@@ -727,9 +726,8 @@ void RefreshTabButtons(HWND window) {
 
   RECT client{};
   GetClientRect(window, &client);
-  if (g_vertical_tabs_enabled) {
-    const int sidebar_width = BrowserCtrl::Tabs::GetVerticalTabsSidebarWidth(
-        client.right - client.left, g_vertical_tabs_width);
+  if (g_vertical_tabs.IsEnabled()) {
+    const int sidebar_width = g_vertical_tabs.SidebarWidth(client.right - client.left);
     if (g_vertical_tabs_heading)
       MoveWindow(g_vertical_tabs_heading, 10, 10, 92, 24, TRUE);
     if (g_close_tab_button)
@@ -1293,8 +1291,8 @@ void ResizeControls(HWND window) {
   GetClientRect(window, &client);
   const int width = client.right - client.left;
   const int height = client.bottom - client.top;
-  const int sidebar_width = g_vertical_tabs_enabled
-      ? BrowserCtrl::Tabs::GetVerticalTabsSidebarWidth(width, g_vertical_tabs_width)
+  const int sidebar_width = g_vertical_tabs.IsEnabled()
+      ? g_vertical_tabs.SidebarWidth(width)
       : 0;
   const int toolbar_width = std::max(0, width - sidebar_width);
   const int toolbar_y = kTabBarHeight + 6;
@@ -1306,12 +1304,12 @@ void ResizeControls(HWND window) {
     if (control) ShowWindow(control, visible ? SW_SHOW : SW_HIDE);
   };
 
-  show_control(g_tab_control, !g_vertical_tabs_enabled);
-  show_control(g_vertical_tabs_list, g_vertical_tabs_enabled);
-  show_control(g_vertical_tabs_heading, g_vertical_tabs_enabled);
+  show_control(g_tab_control, !g_vertical_tabs.IsEnabled());
+  show_control(g_vertical_tabs_list, g_vertical_tabs.IsEnabled());
+  show_control(g_vertical_tabs_heading, g_vertical_tabs.IsEnabled());
   show_control(g_close_tab_button, TRUE);
   show_control(g_new_tab_button, TRUE);
-  if (g_vertical_tabs_enabled && g_vertical_tabs_list) {
+  if (g_vertical_tabs.IsEnabled() && g_vertical_tabs_list) {
     MoveWindow(g_vertical_tabs_list, 8, 42, std::max(120, sidebar_width - 16),
                std::max(80, height - 50), TRUE);
   }
@@ -1351,7 +1349,7 @@ void ResizeControls(HWND window) {
     if (!compact_toolbar) MoveWindow(g_go_button, width - 326, toolbar_y, 34, 34, TRUE);
     else MoveWindow(g_go_button, width - 42, toolbar_y, 34, 34, TRUE);
   }
-  if (!g_vertical_tabs_enabled) {
+  if (!g_vertical_tabs.IsEnabled()) {
     if (g_close_tab_button) MoveWindow(g_close_tab_button, width - 82, 5, 32, 30, TRUE);
     if (g_new_tab_button) MoveWindow(g_new_tab_button, width - 44, 5, 36, 30, TRUE);
     if (g_tab_control) MoveWindow(g_tab_control, 8, 4, std::max(120, width - 98), 32, TRUE);
@@ -1381,7 +1379,7 @@ void ResizeControls(HWND window) {
   }
 
   if (g_handler) {
-    g_handler->SetVerticalTabsLayout(g_vertical_tabs_enabled, g_vertical_tabs_width);
+    g_handler->SetVerticalTabsLayout(g_vertical_tabs.IsEnabled(), g_vertical_tabs.PreferredWidth());
     g_handler->ResizeBrowsers();
   }
   RefreshTabButtons(window);
@@ -1415,7 +1413,7 @@ void CycleKeyboardFocus() {
     return;
   }
   if (focus == g_address_bar || focus == g_find_bar) {
-    HWND tabs = g_vertical_tabs_enabled ? g_vertical_tabs_list : g_tab_control;
+    HWND tabs = g_vertical_tabs.IsEnabled() ? g_vertical_tabs_list : g_tab_control;
     if (tabs && IsWindowVisible(tabs)) {
       SetFocus(tabs);
       return;
@@ -1693,11 +1691,11 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
     case WM_COMMAND: {
       const int command = LOWORD(wparam);
       if (command == kToggleVerticalTabsId) {
-        g_vertical_tabs_enabled = !g_vertical_tabs_enabled;
+        g_vertical_tabs.Toggle();
         if (g_handler)
-          g_handler->SetVerticalTabsLayout(g_vertical_tabs_enabled, g_vertical_tabs_width);
+          g_handler->SetVerticalTabsLayout(g_vertical_tabs.IsEnabled(), g_vertical_tabs.PreferredWidth());
         ResizeControls(window);
-        HWND tabs = g_vertical_tabs_enabled ? g_vertical_tabs_list : g_tab_control;
+        HWND tabs = g_vertical_tabs.IsEnabled() ? g_vertical_tabs_list : g_tab_control;
         if (tabs && IsWindowVisible(tabs)) SetFocus(tabs);
         return 0;
       }
@@ -1932,11 +1930,11 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
       } else if (action == 19) {
         ShowFindBar(window);
       } else if (action == 25) {
-        g_vertical_tabs_enabled = !g_vertical_tabs_enabled;
+        g_vertical_tabs.Toggle();
         if (g_handler)
-          g_handler->SetVerticalTabsLayout(g_vertical_tabs_enabled, g_vertical_tabs_width);
+          g_handler->SetVerticalTabsLayout(g_vertical_tabs.IsEnabled(), g_vertical_tabs.PreferredWidth());
         ResizeControls(window);
-        HWND tabs = g_vertical_tabs_enabled ? g_vertical_tabs_list : g_tab_control;
+        HWND tabs = g_vertical_tabs.IsEnabled() ? g_vertical_tabs_list : g_tab_control;
         if (tabs && IsWindowVisible(tabs)) SetFocus(tabs);
       } else if (action == 26) {
         CycleKeyboardFocus();
