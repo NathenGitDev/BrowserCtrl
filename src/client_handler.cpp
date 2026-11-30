@@ -193,6 +193,18 @@ void BrowserCtrlHandler::ClearFinishedDownloads() {
   NotifyDownloadsChanged();
 }
 
+void BrowserCtrlHandler::SetAdBlockEnabled(bool enabled) {
+  ad_blocker_.SetEnabled(enabled);
+}
+
+bool BrowserCtrlHandler::IsAdBlockEnabled() const {
+  return ad_blocker_.IsEnabled();
+}
+
+std::uint64_t BrowserCtrlHandler::GetBlockedRequestCount() const {
+  return ad_blocker_.GetBlockedRequestCount();
+}
+
 void BrowserCtrlHandler::NotifyDownloadsChanged() {
   if (main_window_) PostMessageW(main_window_, kDownloadsChangedMessage, 0, 0);
 }
@@ -266,9 +278,8 @@ CefRefPtr<CefRequestHandler> BrowserCtrlHandler::GetRequestHandler() {
 
 CefRefPtr<CefResourceRequestHandler>
 BrowserCtrlHandler::GetResourceRequestHandler(
-    CefRefPtr<CefBrowser> browser, CefRefPtr<CefFrame> frame,
-    CefRefPtr<CefRequest> request, bool is_navigation, bool is_download,
-    const CefString& request_initiator, bool& disable_default_handling) {
+    CefRefPtr<CefBrowser>, CefRefPtr<CefFrame>, CefRefPtr<CefRequest>,
+    bool, bool is_download, const CefString&, bool& disable_default_handling) {
   disable_default_handling = false;
   if (is_download || !ad_blocker_.IsEnabled()) return nullptr;
   return this;
@@ -276,8 +287,8 @@ BrowserCtrlHandler::GetResourceRequestHandler(
 
 CefResourceRequestHandler::ReturnValue
 BrowserCtrlHandler::OnBeforeResourceLoad(
-    CefRefPtr<CefBrowser> browser, CefRefPtr<CefFrame> frame,
-    CefRefPtr<CefRequest> request, CefRefPtr<CefCallback> callback) {
+    CefRefPtr<CefBrowser>, CefRefPtr<CefFrame> frame,
+    CefRefPtr<CefRequest> request, CefRefPtr<CefCallback>) {
   if (!request) return RV_CONTINUE;
 
   const bool main_frame_navigation =
