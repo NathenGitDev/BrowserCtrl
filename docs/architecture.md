@@ -18,11 +18,11 @@ Northstar is a native Windows application. Win32 owns the application windows an
 - `src/settings/browser_settings.*`: persistent home-page and startup-session preferences.
 - `src/settings/settings_validation.*`: HTTP/HTTPS home-page validation shared by settings load and save.
 - `src/adblock/adblock_rules.*`: URL host extraction and the built-in blocked-domain list.
-- `src/gui/browser_window.*`: Win32 window procedures, toolbar controls, menus, keyboard actions, and download-manager window.
+- `src/gui/browser_window.*`: Win32 window procedures, responsive icon-led toolbar, popup menu commands, toolbar tooltips, keyboard actions, and download-manager window.
 - `src/gui/address_utils.*`: address-bar scheme detection, search classification, and UTF-8 conversion shared by GUI navigation actions.
 - `src/gui/list_view_utils.*`: shared Win32 report-list column and cell helpers used by the downloads and extensions windows.
 - `src/gui/password_manager_window.*`: native password vault editor, reveal/copy controls, and password generator.
-- `src/gui/settings_window.*`: native general settings window for home-page and startup behavior.
+- `src/gui/settings_window.*`: native settings center with General, On startup, and About navigation; persists the existing home-page and startup-session preferences.
 - `src/gui/ui_theme.*`: shared dark Win32 theme, custom-drawn rounded buttons and tab items, reusable surface panels, and Windows dark-title-bar integration.
 - `src/profile/browser_store.*`: INI-backed bookmarks, history, session, download history, and cache-directory paths.
 - `src/engine/browser_window_config.*`: shared CEF child-window geometry and Chrome runtime-style configuration.
