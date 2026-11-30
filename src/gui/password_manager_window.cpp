@@ -49,6 +49,15 @@ std::wstring ReadText(HWND control) {
   return value;
 }
 
+void WipeEntry(BrowserCtrl::Passwords::PasswordEntry& entry) {
+  if (!entry.password.empty())
+    SecureZeroMemory(entry.password.data(), entry.password.size() * sizeof(wchar_t));
+  if (!entry.notes.empty())
+    SecureZeroMemory(entry.notes.data(), entry.notes.size() * sizeof(wchar_t));
+  if (!entry.username.empty())
+    SecureZeroMemory(entry.username.data(), entry.username.size() * sizeof(wchar_t));
+}
+
 void SetStatus(const std::wstring& value) {
   if (g_status) SetWindowTextW(g_status, value.c_str());
 }
@@ -156,6 +165,7 @@ void SaveEditor(HWND owner) {
   if (is_new && changed && !g_vault->GetEntries().empty())
     entry.id = g_vault->GetEntries().back().id;
   if (!changed) {
+    WipeEntry(entry);
     MessageBoxW(owner, L"The password entry could not be updated.",
                 L"Northstar Password Manager", MB_OK | MB_ICONWARNING);
     return;
@@ -164,11 +174,13 @@ void SaveEditor(HWND owner) {
   if (!g_vault->Save(&error)) {
     g_vault->Load();
     RefreshList();
+    WipeEntry(entry);
     MessageBoxW(owner, error.c_str(), L"Password vault save failed",
                 MB_OK | MB_ICONWARNING);
     return;
   }
   g_editing_id = entry.id;
+  WipeEntry(entry);
   RefreshList();
   SetStatus(L"Encrypted vault saved");
 }
@@ -301,6 +313,7 @@ LRESULT CALLBACK PasswordWindowProc(HWND window, UINT message,
           header->code == LVN_ITEMCHANGED) {
         BrowserCtrl::Passwords::PasswordEntry entry;
         if (GetSelectedEntry(entry)) LoadEntryIntoEditor(entry);
+        WipeEntry(entry);
         return 0;
       }
       return 0;
@@ -328,6 +341,7 @@ LRESULT CALLBACK PasswordWindowProc(HWND window, UINT message,
               MessageBoxW(window, error.c_str(), L"Password vault save failed",
                           MB_OK | MB_ICONWARNING);
             }
+            WipeEntry(entry);
             RefreshList();
             ClearEditor();
           }
@@ -336,12 +350,11 @@ LRESULT CALLBACK PasswordWindowProc(HWND window, UINT message,
       }
       if (command == kCopyId) {
         BrowserCtrl::Passwords::PasswordEntry entry;
-        if (GetSelectedEntry(entry) &&
-            CopyPasswordToClipboard(window, entry.password)) {
-          SetStatus(L"Password copied to the clipboard");
-        } else {
-          SetStatus(L"Select an entry with a password first");
-        }
+        const bool selected = GetSelectedEntry(entry);
+        const bool copied = selected && CopyPasswordToClipboard(window, entry.password);
+        WipeEntry(entry);
+        if (copied) SetStatus(L"Password copied to the clipboard");
+        else SetStatus(L"Select an entry with a password first");
         return 0;
       }
       if (command == kGenerateId) {
@@ -381,6 +394,7 @@ LRESULT CALLBACK PasswordWindowProc(HWND window, UINT message,
       DestroyWindow(window);
       return 0;
     case WM_DESTROY:
+      if (g_vault) g_vault->Lock();
       g_window = nullptr;
       g_list = nullptr;
       g_title = nullptr;
