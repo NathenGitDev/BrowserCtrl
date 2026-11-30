@@ -75,6 +75,9 @@ class BrowserCtrlHandler final : public CefClient,
   void ResumeDownload(int identifier);
   void CancelDownload(int identifier);
   void ClearFinishedDownloads();
+  void SetAdBlockEnabled(bool enabled);
+  bool IsAdBlockEnabled() const;
+  std::uint64_t GetBlockedRequestCount() const;
 
   CefRefPtr<CefLifeSpanHandler> GetLifeSpanHandler() override;
   CefRefPtr<CefDisplayHandler> GetDisplayHandler() override;
