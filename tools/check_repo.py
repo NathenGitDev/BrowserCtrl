@@ -564,6 +564,7 @@ def main():
         ("private download classification", check_download_privacy_guards),
         ("privacy, extensions, and engine modules", check_feature_modules),
         ("native menus, tabs, and report lists", check_native_ui),
+        ("vertical tabs and keyboard navigation", check_vertical_tabs_and_keyboard),
         ("modular GUI helper boundaries", check_gui_module_boundaries),
         ("component module boundaries", check_component_module_boundaries),
         ("ad-blocking request interception", check_adblock_module_boundaries),
