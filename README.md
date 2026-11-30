@@ -16,6 +16,7 @@ BrowserCtrl is an experimental native Windows browser built with **C++ and Chrom
 - Native download manager with progress, pause, resume, cancel, retry, open, show-in-folder, and clear-finished actions
 - Private tabs with isolated in-memory CEF request contexts
 - Unpacked CEF extension discovery and loading
+- Built-in network-level ad and tracker request blocking
 
 ## Private browsing
 
@@ -34,6 +35,10 @@ BrowserCtrl scans this folder at startup:
 Place each unpacked extension in its own subfolder. Each extension folder must contain a manifest.json at its root. Open **Extensions** in the toolbar to manage unpacked extensions. Choose **Install folder...** and select a folder containing a root `manifest.json`; BrowserCtrl copies it into the managed Extensions directory. Each extension can be enabled or disabled, removed from the active set, or opened in File Explorer. Disabled extensions are marked with a BrowserCtrl metadata file and are omitted from the next startup load list. Removed extension files are moved to a sibling `RemovedExtensions` folder so the running Chromium process does not lose files it may still be using.
 
 Extension changes are saved immediately but take effect after restarting BrowserCtrl because CEF receives extension paths during process startup. BrowserCtrl does not download extensions from a store or install ZIP archives. CEF supports only a subset of Chromium extension APIs; compatibility depends on the CEF build and extension manifest. Only use extensions from sources you trust.
+
+## Ad blocking
+
+BrowserCtrl's ad blocker is enabled by default. It filters matching HTTP(S) subresource requests in CEF before they reach the network loader, using a small built-in host-domain list. It matches a listed domain and its subdomains, while leaving top-level page navigations and downloads alone. The module exposes enable/disable and blocked-request-count APIs for a future settings UI. This is an initial host-list filter, not a full EasyList-compatible engine; it does not remove cosmetic page elements, and some ads may still appear.
 
 ## Keyboard shortcuts
 
@@ -106,6 +111,9 @@ This includes the persistent Chromium cache, bookmarks, history, session, downlo
         ├── main.cpp
         ├── client_app.h/.cpp
         ├── client_handler.h/.cpp
+        ├── adblock/
+        │   ├── adblocker.h/.cpp
+        │   └── adblock_rules.h/.cpp
         ├── engine/
         │   ├── browser_layout.h/.cpp
         │   └── browser_window_config.h/.cpp
