@@ -1,6 +1,7 @@
 #include "password_manager_window.h"
 
 #include "passwords/password_vault.h"
+#include "passwords/password_generator.h"
 
 #include <commctrl.h>
 #include <windows.h>
@@ -25,6 +26,7 @@ constexpr int kNewId = 7108;
 constexpr int kDeleteId = 7109;
 constexpr int kCopyId = 7110;
 constexpr int kRevealId = 7111;
+constexpr int kGenerateId = 7112;
 
 HWND g_window = nullptr;
 HWND g_list = nullptr;
@@ -247,9 +249,13 @@ LRESULT CALLBACK PasswordWindowProc(HWND window, UINT message,
           WS_TABSTOP | BS_PUSHBUTTON, x, 442, 116, 28, window,
           reinterpret_cast<HMENU>(static_cast<INT_PTR>(kRevealId)),
           GetModuleHandleW(nullptr), nullptr);
+      CreateWindowExW(0, L"BUTTON", L"Generate", WS_CHILD | WS_VISIBLE |
+          WS_TABSTOP | BS_PUSHBUTTON, x + 124, 442, 96, 28, window,
+          reinterpret_cast<HMENU>(static_cast<INT_PTR>(kGenerateId)),
+          GetModuleHandleW(nullptr), nullptr);
       g_status = CreateWindowExW(0, L"STATIC",
           L"Encrypted for this Windows account. No separate master password or sync.",
-          WS_CHILD | WS_VISIBLE | SS_LEFT, x + 124, 442, 500, 30, window,
+          WS_CHILD | WS_VISIBLE | SS_LEFT, x + 230, 442, 380, 30, window,
           nullptr, GetModuleHandleW(nullptr), nullptr);
 
       if (!g_list || !g_title || !g_website || !g_username || !g_password ||
@@ -283,8 +289,10 @@ LRESULT CALLBACK PasswordWindowProc(HWND window, UINT message,
             button.id == kRevealId ? height - 44 : height - 82,
             button.width, 30, TRUE);
       }
-      if (g_status) MoveWindow(g_status, x + 124, height - 42,
-                               std::max(160, field_width - 124), 28, TRUE);
+      HWND generate = GetDlgItem(window, kGenerateId);
+      if (generate) MoveWindow(generate, x + 124, height - 44, 96, 28, TRUE);
+      if (g_status) MoveWindow(g_status, x + 230, height - 42,
+                               std::max(140, field_width - 230), 28, TRUE);
       return 0;
     }
     case WM_NOTIFY: {
@@ -333,6 +341,22 @@ LRESULT CALLBACK PasswordWindowProc(HWND window, UINT message,
           SetStatus(L"Password copied to the clipboard");
         } else {
           SetStatus(L"Select an entry with a password first");
+        }
+        return 0;
+      }
+      if (command == kGenerateId) {
+        std::wstring generated;
+        if (BrowserCtrl::Passwords::GeneratePassword(24, generated)) {
+          SetWindowTextW(g_password, generated.c_str());
+          if (!generated.empty())
+            SecureZeroMemory(generated.data(), generated.size() * sizeof(wchar_t));
+          g_revealed = false;
+          SendMessageW(g_password, EM_SETPASSWORDCHAR, static_cast<WPARAM>(L'*'), 0);
+          InvalidateRect(g_password, nullptr, TRUE);
+          SetWindowTextW(GetDlgItem(window, kRevealId), L"Show password");
+          SetStatus(L"Generated a random 24-character password");
+        } else {
+          SetStatus(L"Windows could not generate a password");
         }
         return 0;
       }
