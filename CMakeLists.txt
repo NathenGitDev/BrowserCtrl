@@ -32,6 +32,8 @@ add_executable(BrowserCtrl WIN32
   src/gui/browser_window.cpp
   src/gui/address_utils.cpp
   src/gui/list_view_utils.cpp
+  src/gui/password_manager_window.cpp
+  src/gui/settings_window.cpp
   src/client_app.cpp
   src/client_handler.cpp
   src/adblock/adblocker.cpp
