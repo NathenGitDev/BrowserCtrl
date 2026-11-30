@@ -831,12 +831,16 @@ void RefreshVpnToolbar() {
                  active.empty() ? L"VPN: Off" : L"VPN: On");
 }
 
-bool ContainsVpnEntry(const std::vector<std::wstring>& entries,
-                      const std::wstring& name) {
-  return std::any_of(entries.begin(), entries.end(),
-                     [&name](const std::wstring& entry) {
-                       return lstrcmpiW(entry.c_str(), name.c_str()) == 0;
-                     });
+bool ContainsVpnEntry(
+    const std::vector<BrowserCtrl::Vpn::VpnConnection>& connections,
+    const BrowserCtrl::Vpn::VpnProfile& profile) {
+  return std::any_of(
+      connections.begin(), connections.end(),
+      [&profile](const BrowserCtrl::Vpn::VpnConnection& connection) {
+        return lstrcmpiW(connection.name.c_str(), profile.name.c_str()) == 0 &&
+               lstrcmpiW(connection.phonebook_path.c_str(),
+                         profile.phonebook_path.c_str()) == 0;
+      });
 }
 
 void UpdateVpnButtons() {
@@ -848,7 +852,7 @@ void UpdateVpnButtons() {
   if (valid) {
     const auto connections = BrowserCtrl::Vpn::GetActiveConnections();
     active = ContainsVpnEntry(
-        connections, g_vpn_entries[static_cast<size_t>(selected)].name);
+        connections, g_vpn_entries[static_cast<size_t>(selected)]);
   }
   if (g_vpn_connect_button)
     EnableWindow(g_vpn_connect_button, valid && !active);
@@ -858,12 +862,14 @@ void UpdateVpnButtons() {
 
 void RefreshVpnWindow() {
   if (!g_vpn_window || !IsWindow(g_vpn_window) || !g_vpn_list) return;
-  std::wstring previous_selection;
+  BrowserCtrl::Vpn::VpnProfile previous_selection;
+  bool has_previous_selection = false;
   const LRESULT previous_index =
       SendMessageW(g_vpn_list, LB_GETCURSEL, 0, 0);
   if (previous_index >= 0 &&
       static_cast<size_t>(previous_index) < g_vpn_entries.size()) {
-    previous_selection = g_vpn_entries[static_cast<size_t>(previous_index)].name;
+    previous_selection = g_vpn_entries[static_cast<size_t>(previous_index)];
+    has_previous_selection = true;
   }
 
   g_vpn_entries = BrowserCtrl::Vpn::GetConfiguredVpnEntries();
@@ -882,13 +888,20 @@ void RefreshVpnWindow() {
 
   int selection = 0;
   for (size_t i = 0; i < g_vpn_entries.size(); ++i) {
-    const auto& name = g_vpn_entries[i].name;
-    const bool connected = ContainsVpnEntry(active, name);
-    const std::wstring label =
-        name + (connected ? L"  — Connected" : L"  — Disconnected");
+    const auto& profile = g_vpn_entries[i];
+    const bool connected = ContainsVpnEntry(active, profile);
+    const std::wstring phonebook = profile.phonebook_path.empty()
+        ? L"Default phonebook" : profile.phonebook_path;
+    const std::wstring label = profile.name + L"  [" + phonebook + L"]" +
+        (connected ? L"  — Connected" : L"  — Disconnected");
     SendMessageW(g_vpn_list, LB_ADDSTRING, 0,
                  reinterpret_cast<LPARAM>(label.c_str()));
-    if (name == previous_selection) selection = static_cast<int>(i);
+    if (has_previous_selection &&
+        lstrcmpiW(profile.name.c_str(), previous_selection.name.c_str()) == 0 &&
+        lstrcmpiW(profile.phonebook_path.c_str(),
+                  previous_selection.phonebook_path.c_str()) == 0) {
+      selection = static_cast<int>(i);
+    }
   }
   SendMessageW(g_vpn_list, LB_SETCURSEL, selection, 0);
 
@@ -978,13 +991,21 @@ LRESULT CALLBACK VpnWindowProc(HWND window, UINT message,
         if (!BrowserCtrl::Vpn::ConnectEntry(
                 g_vpn_entries[static_cast<size_t>(selected)], window,
                 &error_code)) {
-          const std::wstring message = error_code == ERROR_SUCCESS
-              ? L"The connection was canceled or could not be established."
-              : BrowserCtrl::Vpn::GetErrorText(error_code);
-          MessageBoxW(window, message.c_str(), L"Northstar VPN",
-                      MB_OK | MB_ICONWARNING);
+          if (error_code == ERROR_SUCCESS || error_code == ERROR_CANCELLED) {
+            RefreshVpnWindow();
+            SetWindowTextW(g_vpn_status,
+                L"The Windows VPN connection dialog was canceled.");
+          } else {
+            const std::wstring message = BrowserCtrl::Vpn::GetErrorText(error_code);
+            RefreshVpnWindow();
+            const std::wstring status = L"Connection failed: " + message;
+            SetWindowTextW(g_vpn_status, status.c_str());
+            MessageBoxW(window, message.c_str(), L"Northstar VPN",
+                        MB_OK | MB_ICONWARNING);
+          }
+        } else {
+          RefreshVpnWindow();
         }
-        RefreshVpnWindow();
         return 0;
       }
       if (LOWORD(wparam) == kVpnDisconnectId) {
@@ -994,8 +1015,10 @@ LRESULT CALLBACK VpnWindowProc(HWND window, UINT message,
             static_cast<size_t>(selected) >= g_vpn_entries.size()) return 0;
         DWORD error_code = ERROR_SUCCESS;
         if (!BrowserCtrl::Vpn::DisconnectEntry(
-                g_vpn_entries[static_cast<size_t>(selected)].name, &error_code)) {
+                g_vpn_entries[static_cast<size_t>(selected)], &error_code)) {
           const std::wstring message = BrowserCtrl::Vpn::GetErrorText(error_code);
+          const std::wstring status = L"Disconnect failed: " + message;
+          SetWindowTextW(g_vpn_status, status.c_str());
           MessageBoxW(window, message.c_str(), L"Northstar VPN",
                       MB_OK | MB_ICONWARNING);
         } else {
