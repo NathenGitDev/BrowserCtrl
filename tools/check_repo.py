@@ -299,8 +299,37 @@ def check_adblock_module_boundaries(root=ROOT):
     if ("ShowAdBlockWindow" not in gui or "kAdBlockMenuId" not in gui or
             "AddAllowedDomain" not in gui or "RemoveBlockedDomain" not in gui):
         errors.append("native ad-block settings must expose block, allow, remove, and toggle controls")
+    if "enabled 1" not in store_source or "enabled 0" not in store_source:
+        errors.append("ad-block rule storage must persist the enabled preference")
+    if "enabled_.store(enabled" not in blocker_source or "SaveRules();" not in blocker_source:
+        errors.append("ad-block enable/disable changes must persist")
     if "src/adblock" not in (root / "tools/project_layout.py").read_text(encoding="utf-8"):
         errors.append("ad-blocking files are missing from the declared project layout")
+    return errors
+
+
+
+def check_vpn_module_boundaries(root=ROOT):
+    cmake = (root / "CMakeLists.txt").read_text(encoding="utf-8")
+    header = (root / "src/vpn/system_vpn.h").read_text(encoding="utf-8")
+    source = (root / "src/vpn/system_vpn.cpp").read_text(encoding="utf-8")
+    gui = (root / "src/gui/browser_window.cpp").read_text(encoding="utf-8")
+    layout = (root / "tools/project_layout.py").read_text(encoding="utf-8")
+    errors = []
+    if "src/vpn/system_vpn.cpp" not in cmake or "rasapi32" not in cmake:
+        errors.append("Windows VPN integration must be compiled and linked to RAS")
+    if "RasEnumConnectionsW" not in source or "RASDT_Vpn" not in source:
+        errors.append("VPN status must inspect Windows-managed VPN connections")
+    if "ms-settings:network-vpn" not in source:
+        errors.append("VPN settings action must open Windows VPN settings")
+    if "GetActiveConnections" not in header + source or "OpenWindowsVpnSettings" not in header + source:
+        errors.append("VPN integration interface is missing connected operations")
+    if "ShowVpnWindow" not in gui or "kVpnMenuId" not in gui or "VPN status..." not in gui:
+        errors.append("native Tools menu must expose the VPN status window")
+    if "does not create a VPN server" not in gui:
+        errors.append("VPN UI must clearly state its current limitations")
+    if '"src/vpn": ("system_vpn.h", "system_vpn.cpp")' not in layout:
+        errors.append("VPN source files are missing from the declared project layout")
     return errors
 
 
@@ -318,6 +347,7 @@ def main():
         ("modular GUI helper boundaries", check_gui_module_boundaries),
         ("component module boundaries", check_component_module_boundaries),
         ("ad-blocking request interception", check_adblock_module_boundaries),
+        ("Windows VPN integration", check_vpn_module_boundaries),
     )
     failures = []
     for label, check in checks:
