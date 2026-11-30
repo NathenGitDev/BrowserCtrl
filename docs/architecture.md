@@ -27,7 +27,7 @@ Northstar is a native Windows application. Win32 owns the application windows an
 - `src/engine/browser_window_config.*`: shared CEF child-window geometry and Chrome runtime-style configuration.
 - `src/privacy/privacy_policy.*`: centralized identification of the in-memory private request context.
 - `src/profile/profile_paths.*`: resolution and creation of persistent profile and cache directories.
-- `src/extensions/extension_validation.*`: manifest and filesystem-safety validation for unpacked extensions.
+- `src/extensions/extension_validation.*`: bounded JSON manifest parsing, MV2/MV3 metadata validation, and filesystem-safety validation for unpacked extensions. The Extensions UI links to CEF's `chrome://extensions-support` API inventory; it does not imply full Chrome Web Store parity.
 
 The feature-folder inventory is maintained in `tools/project_layout.py` and tested by `tests/test_project_layout.py`. See `docs/development.md` for the rules for adding and connecting new modules.
 
