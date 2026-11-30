@@ -1,0 +1,10 @@
+#pragma once
+
+#include <string>
+
+namespace BrowserCtrl::Passwords {
+
+// Uses the Windows system-preferred cryptographic random number generator.
+bool GeneratePassword(size_t length, std::wstring& password);
+
+}  // namespace BrowserCtrl::Passwords
