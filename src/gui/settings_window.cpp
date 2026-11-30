@@ -159,6 +159,14 @@ void LayoutSettings(HWND window) {
 LRESULT CALLBACK SettingsWindowProc(HWND window, UINT message,
                                     WPARAM wparam, LPARAM lparam) {
   switch (message) {
+    case WM_GETMINMAXINFO: {
+      auto* limits = reinterpret_cast<MINMAXINFO*>(lparam);
+      if (limits) {
+        limits->ptMinTrackSize.x = 760;
+        limits->ptMinTrackSize.y = 560;
+      }
+      return 0;
+    }
     case WM_CREATE: {
       CreateText(window, L"Settings", 24, 22, 600, 38);
       CreateText(window,
