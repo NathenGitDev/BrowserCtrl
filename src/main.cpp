@@ -41,6 +41,7 @@ int APIENTRY wWinMain(HINSTANCE instance, HINSTANCE, wchar_t*, int show_command)
   BrowserCtrl::GUI::SetExtensionManager(&extension_manager);
 
   CefRefPtr<BrowserCtrlHandler> handler(new BrowserCtrlHandler());
+  handler->ConfigureAdBlockRules(store.GetAdBlockRulesPath());
   handler->SetMainWindow(main_window);
   BrowserCtrl::GUI::SetBrowserHandler(handler.get());
 
