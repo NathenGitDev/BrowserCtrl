@@ -5,10 +5,13 @@
 namespace BrowserCtrl::Tabs {
 
 int GetVerticalTabsSidebarWidth(int client_width, int preferred_width) {
+  const int minimum_for_viewport =
+      std::min(kMinimumVerticalTabsWidth, std::max(120, client_width / 3));
   const int maximum_for_viewport =
-      std::max(kMinimumVerticalTabsWidth, client_width / 2);
-  return std::clamp(preferred_width, kMinimumVerticalTabsWidth,
-                    std::min(kMaximumVerticalTabsWidth, maximum_for_viewport));
+      std::max(minimum_for_viewport,
+               std::min(kMaximumVerticalTabsWidth, client_width / 2));
+  return std::clamp(preferred_width, minimum_for_viewport,
+                    maximum_for_viewport);
 }
 
 std::wstring BuildVerticalTabLabel(const std::wstring& title,
