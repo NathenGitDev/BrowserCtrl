@@ -73,6 +73,9 @@ constexpr int kVpnRefreshId = 6402;
 constexpr int kVpnSettingsId = 6403;
 constexpr int kVpnConnectId = 6404;
 constexpr int kVpnDisconnectId = 6405;
+constexpr int kVpnToolbarButtonId = 1019;
+constexpr UINT_PTR kVpnStatusTimerId = 1;
+constexpr UINT kVpnStatusIntervalMs = 5000;
 constexpr int kBookmarkMenuBase = 4000;
 constexpr int kHistoryMenuBase = 5000;
 
@@ -114,6 +117,7 @@ HWND g_vpn_list = nullptr;
 HWND g_vpn_status = nullptr;
 HWND g_vpn_connect_button = nullptr;
 HWND g_vpn_disconnect_button = nullptr;
+HWND g_vpn_toolbar_button = nullptr;
 HWND g_extensions_list = nullptr;
 HWND g_extension_status = nullptr;
 HWND g_downloads_window = nullptr;
@@ -820,6 +824,13 @@ void ShowAdBlockWindow(HWND owner) {
 }
 
 
+void RefreshVpnToolbar() {
+  if (!g_vpn_toolbar_button || !IsWindow(g_vpn_toolbar_button)) return;
+  const auto active = BrowserCtrl::Vpn::GetActiveConnections();
+  SetWindowTextW(g_vpn_toolbar_button,
+                 active.empty() ? L"VPN: Off" : L"VPN: On");
+}
+
 bool ContainsVpnEntry(const std::vector<std::wstring>& entries,
                       const std::wstring& name) {
   return std::any_of(entries.begin(), entries.end(),
@@ -857,6 +868,7 @@ void RefreshVpnWindow() {
 
   g_vpn_entries = BrowserCtrl::Vpn::GetConfiguredVpnEntries();
   const auto active = BrowserCtrl::Vpn::GetActiveConnections();
+  RefreshVpnToolbar();
   SendMessageW(g_vpn_list, LB_RESETCONTENT, 0, 0);
 
   if (g_vpn_entries.empty()) {
@@ -1148,7 +1160,7 @@ void ResizeControls(HWND window) {
   GetClientRect(window, &client);
   const int width = client.right - client.left;
   const int toolbar_y = kTabBarHeight + 8;
-  const bool compact_toolbar = width < 840;
+  const bool compact_toolbar = width < 940;
   const bool minimal_toolbar = width < 600;
   const bool compact_find = width < 420;
 
@@ -1164,12 +1176,13 @@ void ResizeControls(HWND window) {
   show_control(g_bookmark_button, !compact_toolbar);
   show_control(g_history_button, !compact_toolbar);
   show_control(g_downloads_button, !compact_toolbar);
+  show_control(g_vpn_toolbar_button, !compact_toolbar);
 
   const int address_left = minimal_toolbar ? 8 : 226;
   const int address_right_reserve = 86;
   const int address_width = compact_toolbar
       ? std::max(80, width - address_left - address_right_reserve)
-      : std::max(100, width - 740);
+      : std::max(100, width - 820);
   if (g_back_button) MoveWindow(g_back_button, 8, toolbar_y, 64, 26, TRUE);
   if (g_forward_button) MoveWindow(g_forward_button, 76, toolbar_y, 70, 26, TRUE);
   if (g_reload_button) MoveWindow(g_reload_button, 150, toolbar_y, 70, 26, TRUE);
@@ -1177,11 +1190,12 @@ void ResizeControls(HWND window) {
     MoveWindow(g_address_bar, address_left, toolbar_y, address_width, 26, TRUE);
 
   if (!compact_toolbar) {
-    if (g_extensions_button) MoveWindow(g_extensions_button, width - 494, toolbar_y, 76, 26, TRUE);
-    if (g_private_tab_button) MoveWindow(g_private_tab_button, width - 410, toolbar_y, 76, 26, TRUE);
-    if (g_bookmark_button) MoveWindow(g_bookmark_button, width - 326, toolbar_y, 62, 26, TRUE);
-    if (g_history_button) MoveWindow(g_history_button, width - 260, toolbar_y, 62, 26, TRUE);
-    if (g_downloads_button) MoveWindow(g_downloads_button, width - 184, toolbar_y, 74, 26, TRUE);
+    if (g_extensions_button) MoveWindow(g_extensions_button, width - 574, toolbar_y, 76, 26, TRUE);
+    if (g_private_tab_button) MoveWindow(g_private_tab_button, width - 490, toolbar_y, 76, 26, TRUE);
+    if (g_bookmark_button) MoveWindow(g_bookmark_button, width - 406, toolbar_y, 62, 26, TRUE);
+    if (g_history_button) MoveWindow(g_history_button, width - 340, toolbar_y, 62, 26, TRUE);
+    if (g_downloads_button) MoveWindow(g_downloads_button, width - 264, toolbar_y, 74, 26, TRUE);
+    if (g_vpn_toolbar_button) MoveWindow(g_vpn_toolbar_button, width - 174, toolbar_y, 84, 26, TRUE);
   }
   if (g_status_bar)
     MoveWindow(g_status_bar, 8, client.bottom - kStatusBarHeight,
@@ -1322,6 +1336,11 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
           0, 42, 76, 26, window,
           reinterpret_cast<HMENU>(static_cast<INT_PTR>(kExtensionsButtonId)),
           GetModuleHandleW(nullptr), nullptr);
+      g_vpn_toolbar_button = CreateWindowExW(
+          0, L"BUTTON", L"VPN: Off", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+          0, 42, 84, 26, window,
+          reinterpret_cast<HMENU>(static_cast<INT_PTR>(kVpnToolbarButtonId)),
+          GetModuleHandleW(nullptr), nullptr);
       g_private_tab_button = CreateWindowExW(
           0, L"BUTTON", L"Private", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
           0, 42, 76, 26, window,
@@ -1367,17 +1386,26 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
           !g_reload_button || !g_address_bar || !g_go_button ||
           !g_close_tab_button || !g_bookmark_button || !g_history_button ||
           !g_downloads_button || !g_private_tab_button || !g_extensions_button ||
+          !g_vpn_toolbar_button ||
           !g_find_bar || !g_find_previous || !g_find_next || !g_zoom_out ||
           !g_zoom_reset || !g_zoom_in || !g_status_bar) return -1;
       SetWindowSubclass(g_address_bar, AddressBarSubclassProc, 1, 0);
       SetWindowSubclass(g_find_bar, AddressBarSubclassProc, 2, 0);
       SetMenu(window, CreateMainMenu());
       DrawMenuBar(window);
+      RefreshVpnToolbar();
+      SetTimer(window, kVpnStatusTimerId, kVpnStatusIntervalMs, nullptr);
       return 0;
     }
     case WM_SIZE:
       ResizeControls(window);
       return 0;
+    case WM_TIMER:
+      if (wparam == kVpnStatusTimerId) {
+        RefreshVpnToolbar();
+        return 0;
+      }
+      break;
     case WM_INITMENUPOPUP: {
       HMENU menu = reinterpret_cast<HMENU>(wparam);
       if (menu == g_history_menu) PopulateEntryMenu(menu, false);
@@ -1406,7 +1434,7 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
         ShowAdBlockWindow(window);
         return 0;
       }
-      if (command == kVpnMenuId) {
+      if (command == kVpnMenuId || command == kVpnToolbarButtonId) {
         ShowVpnWindow(window);
         return 0;
       }
@@ -1675,6 +1703,8 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
       }
       break;
     case WM_DESTROY:
+      KillTimer(window, kVpnStatusTimerId);
+      g_vpn_toolbar_button = nullptr;
       g_history_menu = nullptr;
       g_bookmarks_menu = nullptr;
       PostQuitMessage(0);
