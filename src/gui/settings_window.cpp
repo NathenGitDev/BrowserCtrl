@@ -127,7 +127,8 @@ void LayoutSettings(HWND window) {
   GetClientRect(window, &bounds);
   const int width = bounds.right - bounds.left;
   const int height = bounds.bottom - bounds.top;
-  const int content_height = std::max(280, height - 154);
+  const int content_width = std::max(320, width - 264);
+  const int content_height = std::max(280, height - 176);
   if (HWND sidebar = GetDlgItem(window, kSidebarPanelId))
     MoveWindow(sidebar, 20, 112, 196, content_height, TRUE);
   if (HWND content = GetDlgItem(window, kContentPanelId))
