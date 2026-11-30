@@ -2,6 +2,7 @@
 
 #include "settings/browser_settings.h"
 #include "settings/settings_validation.h"
+#include "ui_theme.h"
 
 #include <windows.h>
 
@@ -111,6 +112,7 @@ LRESULT CALLBACK SettingsWindowProc(HWND window, UINT message,
           reinterpret_cast<HMENU>(static_cast<INT_PTR>(kSaveSettingsId)),
           GetModuleHandleW(nullptr), nullptr);
       if (!g_home_page_edit || !g_status) return -1;
+      ApplyTheme(window);
       LoadControls();
       return 0;
     }
