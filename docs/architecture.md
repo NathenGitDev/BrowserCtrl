@@ -8,7 +8,9 @@ BrowserCtrl is a native Windows application. Win32 owns the application windows 
 
 - `src/main.cpp`: process entry point, CEF initialization, main-window creation, session restore, and shutdown.
 - `src/client_app.*`: CEF application/browser-process integration.
-- `src/client_handler.*`: shared CEF client handlers and per-tab/per-download runtime state.
+- `src/client_handler.*`: shared CEF client handlers and per-tab/per-download runtime state; connects CEF resource callbacks to ad filtering.
+- `src/adblock/adblocker.*`: enabled state, request filtering decisions, and blocked-request statistics.
+- `src/adblock/adblock_rules.*`: URL host extraction and the built-in blocked-domain list.
 - `src/gui/browser_window.*`: Win32 window procedures, toolbar controls, menus, keyboard actions, and download-manager window.
 - `src/gui/address_utils.*`: address-bar scheme detection, search classification, and UTF-8 conversion shared by GUI navigation actions.
 - `src/gui/list_view_utils.*`: shared Win32 report-list column and cell helpers used by the downloads and extensions windows.
