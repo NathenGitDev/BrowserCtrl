@@ -1,17 +1,61 @@
 #include "extension_validation.h"
 
 #include <windows.h>
+#include "include/cef_parser.h"
+#include "include/cef_values.h"
 
 #include <cwchar>
+#include <fstream>
+#include <iterator>
 #include <string>
 #include <system_error>
 
 namespace BrowserCtrl::Extensions {
 namespace fs = std::filesystem;
+namespace {
+constexpr std::uintmax_t kMaximumManifestBytes = 1024 * 1024;
+}
+
+bool ReadManifestInfo(const fs::path& directory,
+                      ExtensionManifestInfo& info) {
+  info = {};
+  const fs::path manifest_path = directory / L"manifest.json";
+  std::error_code error;
+  if (!fs::is_regular_file(manifest_path, error) || error) return false;
+  const auto size = fs::file_size(manifest_path, error);
+  if (error || size == 0 || size > kMaximumManifestBytes) return false;
+
+  std::ifstream stream(manifest_path, std::ios::binary);
+  if (!stream) return false;
+  const std::string json((std::istreambuf_iterator<char>(stream)),
+                         std::istreambuf_iterator<char>());
+  if (!stream.eof() || json.size() != size) return false;
+
+  CefRefPtr<CefValue> parsed =
+      CefParseJSON(json.data(), json.size(), JSON_PARSER_RFC);
+  if (!parsed || parsed->GetType() != VTYPE_DICTIONARY) return false;
+  CefRefPtr<CefDictionaryValue> manifest = parsed->GetDictionary();
+  if (!manifest || manifest->GetType("manifest_version") != VTYPE_INT ||
+      manifest->GetType("name") != VTYPE_STRING ||
+      manifest->GetType("version") != VTYPE_STRING) return false;
+
+  info.manifest_version = manifest->GetInt("manifest_version");
+  info.name = manifest->GetString("name").ToWString();
+  info.version = manifest->GetString("version").ToWString();
+  if ((info.manifest_version != 2 && info.manifest_version != 3) ||
+      info.name.empty() || info.version.empty()) return false;
+
+  CefRefPtr<CefDictionaryValue> background =
+      manifest->GetDictionary("background");
+  info.has_service_worker = background &&
+      background->GetType("service_worker") == VTYPE_STRING &&
+      !background->GetString("service_worker").empty();
+  return true;
+}
 
 bool HasManifest(const fs::path& directory) {
-  std::error_code error;
-  return fs::is_regular_file(directory / L"manifest.json", error) && !error;
+  ExtensionManifestInfo info;
+  return ReadManifestInfo(directory, info);
 }
 
 bool ContainsReparsePoint(const fs::path& root) {
