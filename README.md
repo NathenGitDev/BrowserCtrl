@@ -18,6 +18,7 @@ Northstar is an experimental native Windows browser built with **C++ and Chromiu
 - Unpacked CEF extension discovery and loading
 - Built-in network-level ad and tracker request blocking with persistent custom rules and preferences
 - Windows VPN profile discovery, connect, and disconnect through Windows RAS
+- Live toolbar indicator that polls Windows-reported VPN connection state and opens the VPN manager
 
 ## Private browsing
 
@@ -43,7 +44,7 @@ Northstar's ad blocker is enabled by default. It filters matching HTTP(S) subres
 
 ## VPN integration
 
-Open **Tools → VPN status...** to view saved Windows VPN profiles, connect, disconnect, refresh connection status, or open Windows VPN settings. Northstar uses Windows Remote Access Service (RAS) and the profile already configured in Windows. Connecting opens the standard Windows RAS dialog; Windows handles authentication and Northstar does not collect or store VPN passwords. A compatible VPN profile and provider/server are still required. This is a system-level Windows connection, not a Northstar-operated VPN service or a per-browser tunnel. Windows reporting a connected profile does not prove that every app or destination is routed through it.
+The **VPN: Off / VPN: On** toolbar indicator polls Windows' reported RAS connection state every five seconds; select it to open the VPN manager. Open **Tools → VPN status...** to view saved Windows VPN profiles, connect, disconnect, manually refresh connection status, or open Windows VPN settings. Northstar uses Windows Remote Access Service (RAS) and the profile already configured in Windows. Connecting opens the standard Windows RAS dialog; Windows handles authentication and Northstar does not collect or store VPN passwords. A compatible VPN profile and provider/server are still required. This is a system-level Windows connection, not a Northstar-operated VPN service or a per-browser tunnel. The indicator reflects Windows' reported connection state only; it does not verify that every app or destination is routed through the tunnel.
 
 ## Keyboard shortcuts
 
