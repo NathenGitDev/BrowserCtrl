@@ -11,8 +11,14 @@ namespace {
 constexpr size_t kMaximumHomePageCharacters = 2048;
 
 bool IsSafeHomePage(const std::wstring& value) {
-  if (value.empty() || value.size() > kMaximumHomePageCharacters) return false;
-  return value.find_first_of(L"\r\n") == std::wstring::npos;
+  if (value.empty() || value.size() > kMaximumHomePageCharacters ||
+      value.find_first_of(L"\\r\\n") != std::wstring::npos) return false;
+  const bool secure = value.rfind(L"https://", 0) == 0;
+  const bool standard = value.rfind(L"http://", 0) == 0;
+  if (!secure && !standard) return false;
+  const size_t host_start = secure ? 8 : 7;
+  return host_start < value.size() &&
+         value[host_start] != L'/' && value[host_start] != L' ';
 }
 }  // namespace
 
