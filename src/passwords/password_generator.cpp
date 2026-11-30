@@ -4,6 +4,8 @@
 #include <bcrypt.h>
 
 #include <array>
+#include <cwchar>
+#include <utility>
 #include <cstddef>
 #include <string>
 
