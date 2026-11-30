@@ -26,7 +26,8 @@ Northstar is a native Windows application. Win32 owns the application windows an
 - `src/gui/ui_theme.*`: shared dark Win32 theme, custom-drawn rounded buttons and tab items, reusable surface panels, and Windows dark-title-bar integration.
 - `src/profile/browser_store.*`: INI-backed bookmarks, history, session, download history, and cache-directory paths.
 - `src/engine/browser_window_config.*`: shared CEF child-window geometry and Chrome runtime-style configuration.
-- `src/tabs/vertical_tabs.*`: bounded vertical-rail sizing and shared tab-label formatting; the Win32 UI keeps tab identity mapped to CEF browser identifiers.
+- `src/tabs/vertical_tabs.*`: bounded vertical-rail sizing and shared tab-label formatting.
+- `src/tabs/vertical_tabs_model.*`: session-scoped rail visibility and preferred-width state used by the Win32 browser window.
 - `src/privacy/privacy_policy.*`: centralized identification of the in-memory private request context.
 - `src/profile/profile_paths.*`: resolution and creation of persistent profile and cache directories.
 - `src/extensions/extension_validation.*`: bounded JSON manifest parsing, MV2/MV3 metadata validation, and filesystem-safety validation for unpacked extensions. The Extensions UI links to CEF's `chrome://extensions-support` API inventory; it does not imply full Chrome Web Store parity.
