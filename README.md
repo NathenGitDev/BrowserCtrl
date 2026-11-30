@@ -92,6 +92,16 @@ This includes the persistent Chromium cache, bookmarks, history, session, downlo
     BrowserCtrl/
     ├── CMakeLists.txt
     ├── README.md
+    ├── docs/
+    │   ├── architecture.md
+    │   └── development.md
+    ├── tests/
+    │   ├── test_repo_checks.py
+    │   └── test_project_layout.py
+    ├── tools/
+    │   ├── check_repo.py
+    │   ├── check_source_hygiene.py
+    │   └── project_layout.py
     └── src/
         ├── main.cpp
         ├── client_app.h/.cpp
