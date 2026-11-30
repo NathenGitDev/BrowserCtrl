@@ -30,6 +30,8 @@ add_subdirectory("${CEF_ROOT}" "${CMAKE_BINARY_DIR}/cef")
 add_executable(BrowserCtrl WIN32
   src/main.cpp
   src/gui/browser_window.cpp
+  src/gui/address_utils.cpp
+  src/gui/list_view_utils.cpp
   src/client_app.cpp
   src/client_handler.cpp
   src/profile/browser_store.cpp
