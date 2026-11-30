@@ -41,6 +41,14 @@ std::wstring BrowserStore::GetAdBlockRulesPath() const {
   return adblock_rules_path_;
 }
 
+std::wstring BrowserStore::GetPasswordVaultPath() const {
+  return password_vault_path_;
+}
+
+std::wstring BrowserStore::GetSettingsPath() const {
+  return settings_path_;
+}
+
 void BrowserStore::WriteEntry(const wchar_t* section, int index,
                               const BrowserEntry& entry) {
   if (profile_path_.empty()) return;
