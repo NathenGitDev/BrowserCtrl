@@ -1,6 +1,6 @@
-# BrowserCtrl
+# Northstar
 
-BrowserCtrl is an experimental native Windows browser built with **C++ and Chromium Embedded Framework (CEF)**. The application UI is native Win32; web content is rendered by Chromium through CEF. It does not use Electron or WebView2.
+Northstar is an experimental native Windows browser built with **C++ and Chromium Embedded Framework (CEF)**. The application UI is native Win32; web content is rendered by Chromium through CEF. It does not use Electron or WebView2.
 
 ## Browser features
 
@@ -38,7 +38,7 @@ Extension changes are saved immediately but take effect after restarting Browser
 
 ## Ad blocking
 
-BrowserCtrl's ad blocker is enabled by default. It filters matching HTTP(S) subresource requests in CEF before they reach the network loader, using a small built-in host-domain list plus runtime custom block rules. Navigations in every frame and downloads are excluded. The ad-blocking module exposes enable/disable, blocked-request statistics, custom domain block rules, and domain allowlist overrides. Allowlist entries take precedence over both built-in and custom block rules and match the exact domain plus its subdomains. Custom rules currently last only for the running browser process; a settings UI and persistent rule storage are not yet implemented. This is an initial host-list filter, not a full EasyList-compatible engine; it does not remove cosmetic page elements, and some ads may still appear.
+Northstar's ad blocker is enabled by default. It filters matching HTTP(S) subresource requests in CEF before they reach the network loader, using a small built-in host-domain list plus custom block rules. Navigations in every frame and downloads are excluded. Open **Tools → Ad blocking...** to enable or disable filtering, add blocked domains, add allowlist exceptions, and remove custom entries. Custom block and allow rules are saved locally in `%LOCALAPPDATA%/BrowserCtrl/adblock-rules.txt` and loaded on startup. Allowlist entries take precedence over both built-in and custom block rules and match the exact domain plus its subdomains. This is an initial host-list filter, not a full EasyList-compatible engine; it does not remove cosmetic page elements, and some ads may still appear.
 
 ## Keyboard shortcuts
 
@@ -82,15 +82,15 @@ Run these commands from a Visual Studio Developer PowerShell or another terminal
     cmake -S . -B build -A x64 -DCEF_ROOT="C:/dev/cef"
     cmake --build build --config Release
 
-The CMake post-build step copies the selected CEF configuration and shared Resources directory beside BrowserCtrl.exe.
+The CMake post-build step copies the selected CEF configuration and shared Resources directory beside Northstar.exe.
 
 ## Profile data
 
-The normal profile is stored under:
+The normal profile remains stored under the legacy-compatible directory (preserved so existing BrowserCtrl profiles are not lost):
 
     %LOCALAPPDATA%/BrowserCtrl/
 
-This includes the persistent Chromium cache, bookmarks, history, session, download history, and the Extensions folder. Private contexts use in-memory storage rather than a subfolder of the normal profile.
+This includes the persistent Chromium cache, bookmarks, history, session, download history, ad-block rules, and the Extensions folder. Private contexts use in-memory storage rather than a subfolder of the normal profile.
 
 ## Project layout
 
@@ -139,6 +139,6 @@ See [docs/development.md](docs/development.md) for module boundaries and the ste
 
 **This is an early browser prototype, not a daily-driver browser and not ready to distribute.** The Chromium sandbox is currently disabled in startup configuration and must be correctly enabled and verified before release. Browser windows use CEF's Chrome style to enable extension support. Do not use this build for sensitive accounts or untrusted browsing.
 
-Private mode does not conceal activity from websites or network operators, and downloaded files remain on disk. Extension support is an initial CEF integration, not full Chrome Web Store compatibility. There is not yet a polished settings page, password manager, sync, site-permission controls, configurable download location, or complete bookmark/history management UI. URL retry reuses the saved URL; it cannot recreate POST/form submissions or expired signed URLs.
+Private mode does not conceal activity from websites or network operators, and downloaded files remain on disk. Extension support is an initial CEF integration, not full Chrome Web Store compatibility. There is not yet a polished general settings page, password manager, sync, site-permission controls, configurable download location, or complete bookmark/history management UI. URL retry reuses the saved URL; it cannot recreate POST/form submissions or expired signed URLs.
 
-CEF and Chromium have their own license and notice requirements. Review the license files included with the CEF distribution before shipping BrowserCtrl.
+CEF and Chromium have their own license and notice requirements. Review the license files included with the CEF distribution before shipping Northstar.
