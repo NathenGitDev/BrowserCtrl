@@ -31,9 +31,14 @@ BrowserStore::BrowserStore() {
   if (!BrowserCtrl::Profile::CreateProfilePaths(paths)) return;
   profile_path_ = std::move(paths.profile_file);
   cache_path_ = std::move(paths.cache_directory);
+  adblock_rules_path_ = paths.root_directory + L"\\adblock-rules.txt";
 }
 std::wstring BrowserStore::GetCachePath() const {
   return cache_path_;
+}
+
+std::wstring BrowserStore::GetAdBlockRulesPath() const {
+  return adblock_rules_path_;
 }
 
 void BrowserStore::WriteEntry(const wchar_t* section, int index,
