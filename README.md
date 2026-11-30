@@ -101,7 +101,9 @@ This includes the persistent Chromium cache, bookmarks, history, session, downlo
         ├── extensions/
         │   └── extension_manager.h/.cpp
         ├── gui/
-        │   └── browser_window.h/.cpp
+        │   ├── browser_window.h/.cpp
+        │   ├── address_utils.h/.cpp
+        │   └── list_view_utils.h/.cpp
         ├── privacy/
         │   └── privacy_context.h/.cpp
         └── profile/
