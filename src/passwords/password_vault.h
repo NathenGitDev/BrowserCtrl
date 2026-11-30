@@ -19,6 +19,7 @@ struct PasswordEntry {
 class PasswordVault {
  public:
   explicit PasswordVault(std::wstring file_path);
+  ~PasswordVault();
 
   bool Load(std::wstring* error = nullptr);
   bool Save(std::wstring* error = nullptr);
