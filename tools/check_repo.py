@@ -2,6 +2,8 @@
 """Run repository-level checks that do not require the Windows CEF SDK."""
 
 from pathlib import Path
+
+from project_layout import check_project_layout
 import ast
 import re
 import sys
@@ -241,6 +243,7 @@ def check_component_module_boundaries(root=ROOT):
 def main():
     checks = (
         ("required project files", check_required_files),
+        ("declared project layout", check_project_layout),
         ("CMake configuration and source list", check_cmake_configuration),
         ("Python syntax", check_python_syntax),
         ("merge-conflict markers", check_conflict_markers),
