@@ -10,7 +10,7 @@ Northstar is a native Windows application. Win32 owns the application windows an
 - `src/client_app.*`: CEF application/browser-process integration.
 - `src/client_handler.*`: shared CEF client handlers and per-tab/per-download runtime state; connects CEF resource callbacks to ad filtering.
 - `src/adblock/adblocker.*`: enabled state, request filtering decisions, custom rule management, and blocked-request statistics.
-- `src/adblock/adblock_store.*`: bounded local rule-file parsing and atomic persistence for custom block and allow rules plus the enabled preference.\n- `src/vpn/system_vpn.*`: read-only status for Windows-managed VPN connections and a link to Windows VPN settings; Northstar does not provide a VPN server or tunnel implementation.
+- `src/adblock/adblock_store.*`: bounded local rule-file parsing and atomic persistence for custom block and allow rules plus the enabled preference.\n- `src/vpn/system_vpn.*`: browser-facing VPN status/settings facade.\n- `src/vpn/windows_vpn_provider.*`: Windows RAS connection enumeration and the Windows VPN settings launcher; Northstar does not provide a VPN server or tunnel implementation.
 - `src/adblock/adblock_rules.*`: URL host extraction and the built-in blocked-domain list.
 - `src/gui/browser_window.*`: Win32 window procedures, toolbar controls, menus, keyboard actions, and download-manager window.
 - `src/gui/address_utils.*`: address-bar scheme detection, search classification, and UTF-8 conversion shared by GUI navigation actions.
