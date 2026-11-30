@@ -46,7 +46,9 @@ BrowserCtrl scans this folder at startup:
 
 Place each unpacked extension in its own subfolder. Each extension folder must contain a manifest.json at its root. Open **Extensions** in the toolbar to manage unpacked extensions. Choose **Install folder...** and select a folder containing a root `manifest.json`; BrowserCtrl copies it into the managed Extensions directory. Each extension can be enabled or disabled, removed from the active set, or opened in File Explorer. Disabled extensions are marked with a BrowserCtrl metadata file and are omitted from the next startup load list. Removed extension files are moved to a sibling `RemovedExtensions` folder so the running Chromium process does not lose files it may still be using.
 
-Extension changes are saved immediately but take effect after restarting BrowserCtrl because CEF receives extension paths during process startup. BrowserCtrl does not download extensions from a store or install ZIP archives. CEF supports only a subset of Chromium extension APIs; compatibility depends on the CEF build and extension manifest. Only use extensions from sources you trust.
+Extension changes are saved immediately but take effect after restarting Northstar because CEF receives extension paths during process startup. Northstar validates bounded `manifest.json` files, displays the manifest version and extension version, and labels Manifest V2 as legacy. Use **API support** in the Extensions window to open CEF's `chrome://extensions-support` page and inspect the APIs exposed by the exact CEF build in use. Manifest V3 support still depends on the specific APIs an extension requires; a valid MV3 manifest does not guarantee that every Chrome API is available.
+
+Northstar does not install directly from the Chrome Web Store, download CRX packages, or install ZIP archives. Use a trusted unpacked extension folder for local installation. The Chrome Web Store's Manifest V2 retirement and CEF's own API coverage mean compatibility is not equivalent to Google Chrome. Only use extensions from sources you trust.
 
 ## Ad blocking
 
