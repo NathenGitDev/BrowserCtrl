@@ -22,6 +22,7 @@ MODULES = {
                     "profile_paths.h", "profile_paths.cpp"),
     "src/passwords": ("password_vault.h", "password_vault.cpp",
                       "password_generator.h", "password_generator.cpp"),
+    "src/tabs": ("vertical_tabs.h", "vertical_tabs.cpp"),
     "src/settings": ("browser_settings.h", "browser_settings.cpp",
                      "settings_validation.h", "settings_validation.cpp"),
     "src/vpn": ("system_vpn.h", "system_vpn.cpp",
