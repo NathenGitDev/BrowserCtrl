@@ -32,6 +32,8 @@ BrowserStore::BrowserStore() {
   profile_path_ = std::move(paths.profile_file);
   cache_path_ = std::move(paths.cache_directory);
   adblock_rules_path_ = paths.root_directory + L"\\adblock-rules.txt";
+  password_vault_path_ = paths.root_directory + L"\\password-vault.bin";
+  settings_path_ = paths.root_directory + L"\\settings.ini";
 }
 std::wstring BrowserStore::GetCachePath() const {
   return cache_path_;
