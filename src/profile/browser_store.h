@@ -18,6 +18,7 @@ class BrowserStore {
  public:
   BrowserStore();
   std::wstring GetCachePath() const;
+  std::wstring GetAdBlockRulesPath() const;
 
   void AddBookmark(const std::wstring& url, const std::wstring& title);
   std::vector<BrowserEntry> GetBookmarks() const;
@@ -32,6 +33,7 @@ class BrowserStore {
  private:
   std::wstring profile_path_;
   std::wstring cache_path_;
+  std::wstring adblock_rules_path_;
 
   std::vector<BrowserEntry> ReadEntries(const wchar_t* section,
                                         int limit) const;
