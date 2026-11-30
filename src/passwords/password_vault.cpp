@@ -38,6 +38,18 @@ void WipeEntry(PasswordEntry& entry) {
   WipeString(entry.notes);
 }
 
+void WipeString(std::wstring& value) {
+  if (!value.empty())
+    SecureZeroMemory(value.data(), value.size() * sizeof(wchar_t));
+  value.clear();
+}
+
+void WipeEntry(PasswordEntry& entry) {
+  WipeString(entry.username);
+  WipeString(entry.password);
+  WipeString(entry.notes);
+}
+
 template <typename T>
 void AppendValue(std::vector<BYTE>& output, T value) {
   const auto* bytes = reinterpret_cast<const BYTE*>(&value);
