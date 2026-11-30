@@ -12,12 +12,17 @@ struct VpnProfile {
   std::wstring phonebook_path;
 };
 
+struct VpnConnection {
+  std::wstring name;
+  std::wstring phonebook_path;
+};
+
 std::vector<VpnProfile> GetConfiguredVpnEntries();
-std::vector<std::wstring> GetActiveConnections();
+std::vector<VpnConnection> GetActiveConnections();
 
 bool ConnectEntry(const VpnProfile& profile, HWND owner,
                   DWORD* error_code);
-bool DisconnectEntry(const std::wstring& entry_name, DWORD* error_code);
+bool DisconnectEntry(const VpnProfile& profile, DWORD* error_code);
 std::wstring GetErrorText(DWORD error_code);
 
 bool OpenWindowsVpnSettings();
