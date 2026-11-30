@@ -47,16 +47,10 @@ SettingsPage g_page = SettingsPage::General;
 
 std::wstring ReadText(HWND control) {
   const int length = GetWindowTextLengthW(control);
-  std::wstring value(static_cast<size_t>(length) + 1, L'\\0');
+  std::wstring value(static_cast<size_t>(length) + 1, L'\0');
   GetWindowTextW(control, value.data(), length + 1);
   value.resize(static_cast<size_t>(length));
   return value;
-}
-
-void CreateText(HWND parent, const wchar_t* text, int x, int y,
-                int width, int height, DWORD style = SS_LEFT) {
-  CreateWindowExW(0, L"STATIC", text, WS_CHILD | WS_VISIBLE | style,
-      x, y, width, height, parent, nullptr, GetModuleHandleW(nullptr), nullptr);
 }
 
 HWND CreateNavButton(HWND parent, int id, const wchar_t* label, int y) {
@@ -134,7 +128,6 @@ void LayoutSettings(HWND window) {
   GetClientRect(window, &bounds);
   const int width = bounds.right - bounds.left;
   const int height = bounds.bottom - bounds.top;
-  const int content_width = std::max(320, width - 264);
   const int content_height = std::max(280, height - 154);
   if (HWND sidebar = GetDlgItem(window, kSidebarPanelId))
     MoveWindow(sidebar, 20, 112, 196, content_height, TRUE);
@@ -227,7 +220,7 @@ LRESULT CALLBACK SettingsWindowProc(HWND window, UINT message,
           WS_CHILD | SS_LEFT, 264, 142, 620, 38, window,
           nullptr, GetModuleHandleW(nullptr), nullptr);
       g_about_description = CreateWindowExW(0, L"STATIC",
-          L"Northstar is a native Windows browser built with C++, Win32, and Chromium Embedded Framework.\\n\\nYour browsing profile and settings are stored locally on this Windows device.",
+          L"Northstar is a native Windows browser built with C++, Win32, and Chromium Embedded Framework.\n\nYour browsing profile and settings are stored locally on this Windows device.",
           WS_CHILD | SS_LEFT, 264, 190, 620, 90, window,
           nullptr, GetModuleHandleW(nullptr), nullptr);
 
