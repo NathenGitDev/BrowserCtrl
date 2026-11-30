@@ -802,6 +802,7 @@ void ShowAdBlockWindow(HWND owner) {
   if (g_adblock_window) {
     ShowWindow(g_adblock_window, SW_SHOW);
     UpdateWindow(g_adblock_window);
+    RefreshAdBlockWindow();
   }
 }
 
