@@ -23,6 +23,7 @@ Northstar is a native Windows application. Win32 owns the application windows an
 - `src/gui/list_view_utils.*`: shared Win32 report-list column and cell helpers used by the downloads and extensions windows.
 - `src/gui/password_manager_window.*`: native password vault editor, reveal/copy controls, and password generator.
 - `src/gui/settings_window.*`: native general settings window for home-page and startup behavior.
+- `src/gui/ui_theme.*`: shared dark Win32 theme, custom-drawn rounded buttons and tab items, reusable surface panels, and Windows dark-title-bar integration.
 - `src/profile/browser_store.*`: INI-backed bookmarks, history, session, download history, and cache-directory paths.
 - `src/engine/browser_window_config.*`: shared CEF child-window geometry and Chrome runtime-style configuration.
 - `src/privacy/privacy_policy.*`: centralized identification of the in-memory private request context.
