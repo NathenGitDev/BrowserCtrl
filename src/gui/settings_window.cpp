@@ -1,6 +1,7 @@
 #include "settings_window.h"
 
 #include "settings/browser_settings.h"
+#include "settings/settings_validation.h"
 
 #include <windows.h>
 
@@ -45,9 +46,8 @@ void SaveControls(HWND owner) {
   settings.home_page = ReadText(g_home_page_edit);
   settings.restore_last_session =
       IsDlgButtonChecked(owner, kRestoreSessionId) == BST_CHECKED;
-  if (settings.home_page.empty() || settings.home_page.size() > 2048 ||
-      settings.home_page.find_first_of(L"\r\n") != std::wstring::npos) {
-    MessageBoxW(owner, L"Enter a valid home page address.",
+  if (!BrowserCtrl::Settings::IsValidHomePage(settings.home_page)) {
+    MessageBoxW(owner, L"Enter a valid HTTP or HTTPS home page address.",
                 L"Northstar Settings", MB_OK | MB_ICONINFORMATION);
     SetFocus(g_home_page_edit);
     return;
