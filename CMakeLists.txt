@@ -35,9 +35,13 @@ add_executable(BrowserCtrl WIN32
   src/client_app.cpp
   src/client_handler.cpp
   src/profile/browser_store.cpp
+  src/profile/profile_paths.cpp
   src/privacy/privacy_context.cpp
+  src/privacy/privacy_policy.cpp
   src/extensions/extension_manager.cpp
+  src/extensions/extension_validation.cpp
   src/engine/browser_layout.cpp
+  src/engine/browser_window_config.cpp
 )
 
 target_compile_features(BrowserCtrl PRIVATE cxx_std_17)
