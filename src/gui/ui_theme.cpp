@@ -225,6 +225,23 @@ bool DrawThemedTabItem(const DRAWITEMSTRUCT* item) {
   return true;
 }
 
+
+bool DrawThemedPanel(const DRAWITEMSTRUCT* item) {
+  if (!item || item->CtlType != ODT_STATIC) return false;
+
+  HBRUSH background = CreateSolidBrush(kSurface);
+  HPEN border = CreatePen(PS_SOLID, 1, kBorder);
+  HGDIOBJ old_brush = SelectObject(item->hDC, background);
+  HGDIOBJ old_pen = SelectObject(item->hDC, border);
+  RoundRect(item->hDC, item->rcItem.left, item->rcItem.top,
+            item->rcItem.right, item->rcItem.bottom, 14, 14);
+  SelectObject(item->hDC, old_brush);
+  SelectObject(item->hDC, old_pen);
+  DeleteObject(background);
+  DeleteObject(border);
+  return true;
+}
+
 void ApplyTheme(HWND window) {
   if (!window || !IsWindow(window)) return;
   SetDarkWindowAttributes(window);
