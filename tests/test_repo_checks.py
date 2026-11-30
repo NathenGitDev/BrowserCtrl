@@ -55,6 +55,9 @@ class RepositoryCheckTests(unittest.TestCase):
     def test_gui_helpers_are_separate_compilable_modules(self):
         self.assertEqual(check_repo.check_gui_module_boundaries(), [])
 
+    def test_component_modules_are_separate_and_connected(self):
+        self.assertEqual(check_repo.check_component_module_boundaries(), [])
+
 
 
 if __name__ == "__main__":
