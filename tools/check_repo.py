@@ -37,6 +37,8 @@ def check_cmake_configuration(root=ROOT):
     errors = []
     if "if(NOT WIN32)" not in content:
         errors.append("CMake must reject non-Windows builds")
+    if 'set_target_properties(BrowserCtrl PROPERTIES OUTPUT_NAME "Northstar")' not in content:
+        errors.append("browser executable must be branded Northstar")
     if "target_compile_features(BrowserCtrl PRIVATE cxx_std_17)" not in content:
         errors.append("BrowserCtrl must explicitly require C++17")
     match = re.search(r"add_executable\(BrowserCtrl WIN32(.*?)\)", content, re.S)
@@ -293,6 +295,10 @@ def check_adblock_module_boundaries(root=ROOT):
         errors.append("profile store must provide the persistent ad-block rules path")
     if "ConfigureAdBlockRules" not in handler_header + handler_source:
         errors.append("browser handler must configure persistent ad-block rules")
+    gui = (root / "src/gui/browser_window.cpp").read_text(encoding="utf-8")
+    if ("ShowAdBlockWindow" not in gui or "kAdBlockMenuId" not in gui or
+            "AddAllowedDomain" not in gui or "RemoveBlockedDomain" not in gui):
+        errors.append("native ad-block settings must expose block, allow, remove, and toggle controls")
     if "src/adblock" not in (root / "tools/project_layout.py").read_text(encoding="utf-8"):
         errors.append("ad-blocking files are missing from the declared project layout")
     return errors
