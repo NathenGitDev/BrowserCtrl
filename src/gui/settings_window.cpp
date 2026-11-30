@@ -7,6 +7,7 @@
 #include <windows.h>
 
 #include <algorithm>
+#include <initializer_list>
 #include <string>
 
 namespace BrowserCtrl::GUI {
@@ -43,7 +44,6 @@ HWND g_about_heading = nullptr;
 HWND g_about_description = nullptr;
 HWND g_save_button = nullptr;
 BrowserCtrl::Settings::BrowserSettingsStore* g_store = nullptr;
-SettingsPage g_page = SettingsPage::General;
 
 std::wstring ReadText(HWND control) {
   const int length = GetWindowTextLengthW(control);
@@ -93,7 +93,6 @@ void SaveControls(HWND owner) {
 }
 
 void SetPage(SettingsPage page) {
-  g_page = page;
   const bool general = page == SettingsPage::General;
   const bool startup = page == SettingsPage::Startup;
   const bool about = page == SettingsPage::About;
