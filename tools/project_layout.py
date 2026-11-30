@@ -1,0 +1,29 @@
+"""Project module layout rules shared by repository checks and tests."""
+
+from pathlib import Path
+
+MODULES = {
+    "src/engine": ("browser_layout.h", "browser_layout.cpp",
+                   "browser_window_config.h", "browser_window_config.cpp"),
+    "src/extensions": ("extension_manager.h", "extension_manager.cpp",
+                       "extension_validation.h", "extension_validation.cpp"),
+    "src/gui": ("browser_window.h", "browser_window.cpp",
+                "address_utils.h", "address_utils.cpp",
+                "list_view_utils.h", "list_view_utils.cpp"),
+    "src/privacy": ("privacy_context.h", "privacy_context.cpp",
+                    "privacy_policy.h", "privacy_policy.cpp"),
+    "src/profile": ("browser_store.h", "browser_store.cpp",
+                    "profile_paths.h", "profile_paths.cpp"),
+}
+
+
+def check_project_layout(root=None):
+    """Ensure every feature folder contains its declared, real source modules."""
+    root = Path(root) if root is not None else Path(__file__).resolve().parents[1]
+    errors = []
+    for directory, filenames in MODULES.items():
+        for filename in filenames:
+            path = root / directory / filename
+            if not path.is_file():
+                errors.append(f"missing module file: {directory}/{filename}")
+    return errors
