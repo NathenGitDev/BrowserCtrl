@@ -206,7 +206,7 @@ def check_native_ui(root=ROOT):
             ("DownloadsWindowProc", 640, 420),
             ("ExtensionsWindowProc", 640, 400)):
         start = gui.find(f"LRESULT CALLBACK {proc}")
-        end = gui.find("\\n}", start)
+        end = gui.find("\n}", start)
         section = gui[start:end] if start >= 0 and end >= 0 else ""
         if ("case WM_GETMINMAXINFO" not in section or
                 f"ptMinTrackSize.x = {minimum_width}" not in section or
