@@ -24,6 +24,7 @@
 #include "settings_window.h"
 #include "passwords/password_vault.h"
 #include "settings/browser_settings.h"
+#include "ui_theme.h"
 
 namespace BrowserCtrl::GUI {
 namespace {
@@ -333,6 +334,7 @@ LRESULT CALLBACK DownloadsWindowProc(HWND window, UINT message,
         x += spec.width + 6;
       }
       if (!g_downloads_list) return -1;
+      ApplyTheme(window);
       RefreshDownloadsWindow();
       return 0;
     }
@@ -533,6 +535,7 @@ LRESULT CALLBACK ExtensionsWindowProc(HWND window, UINT message,
           WS_CHILD | WS_VISIBLE | SS_LEFT, 8, 356, 680, 22, window,
           nullptr, GetModuleHandleW(nullptr), nullptr);
       if (!g_extensions_list || !g_extension_status) return -1;
+      ApplyTheme(window);
       RefreshExtensionsWindow();
       return 0;
     }
@@ -769,6 +772,7 @@ LRESULT CALLBACK AdBlockWindowProc(HWND window, UINT message,
           12, 366, 656, 24, window, nullptr, GetModuleHandleW(nullptr), nullptr);
       if (!g_adblock_domain_edit || !g_adblock_list ||
           !g_adblock_toggle_button || !g_adblock_status) return -1;
+      ApplyTheme(window);
       RefreshAdBlockWindow();
       return 0;
     case WM_COMMAND: {
@@ -1004,6 +1008,7 @@ LRESULT CALLBACK VpnWindowProc(HWND window, UINT message,
           14, 264, 520, 76, window, nullptr, GetModuleHandleW(nullptr), nullptr);
       if (!g_vpn_status || !g_vpn_list || !g_vpn_connect_button ||
           !g_vpn_disconnect_button) return -1;
+      ApplyTheme(window);
       EnableWindow(g_vpn_connect_button, FALSE);
       EnableWindow(g_vpn_disconnect_button, FALSE);
       RefreshVpnWindow();
@@ -1451,6 +1456,7 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
           !g_vpn_toolbar_button ||
           !g_find_bar || !g_find_previous || !g_find_next || !g_zoom_out ||
           !g_zoom_reset || !g_zoom_in || !g_status_bar) return -1;
+      ApplyTheme(window);
       SetWindowSubclass(g_address_bar, AddressBarSubclassProc, 1, 0);
       SetWindowSubclass(g_find_bar, AddressBarSubclassProc, 2, 0);
       SetMenu(window, CreateMainMenu());
