@@ -98,7 +98,7 @@ std::vector<VpnConnection> GetActiveConnections() {
   std::vector<VpnConnection> active;
   for (const auto& connection : EnumerateConnections()) {
     if (lstrcmpiW(connection.szDeviceType, RASDT_Vpn) == 0 &&
-        connection.szEntryName[0] != L'\\0') {
+        connection.szEntryName[0] != L'\0') {
       active.push_back(VpnConnection{connection.szEntryName,
                                      connection.szPhonebook});
     }
@@ -155,7 +155,7 @@ std::wstring GetErrorText(DWORD error_code) {
       error_code, message,
       static_cast<DWORD>(sizeof(message) / sizeof(message[0])));
   if (result != ERROR_SUCCESS) {
-    message[0] = L'\\0';
+    message[0] = L'\0';
     FormatMessageW(FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS,
                    nullptr, error_code, MAKELANGID(LANG_NEUTRAL, SUBLANG_DEFAULT),
                    message, static_cast<DWORD>(sizeof(message) / sizeof(message[0])),
@@ -164,7 +164,7 @@ std::wstring GetErrorText(DWORD error_code) {
 
   std::wstring description(message);
   while (!description.empty() &&
-         (description.back() == L'\\r' || description.back() == L'\\n' ||
+         (description.back() == L'\r' || description.back() == L'\n' ||
           description.back() == L' ')) {
     description.pop_back();
   }
