@@ -37,6 +37,7 @@ constexpr int kReloadButtonId = 1003;
 constexpr int kAddressBarId = 1004;
 constexpr int kGoButtonId = 1005;
 constexpr int kNewTabButtonId = 1006;
+constexpr int kMenuButtonId = 1027;
 constexpr int kCloseTabButtonId = 1007;
 constexpr int kBookmarkButtonId = 1008;
 constexpr int kHistoryButtonId = 1009;
@@ -87,8 +88,8 @@ constexpr UINT kVpnStatusIntervalMs = 5000;
 constexpr int kBookmarkMenuBase = 4000;
 constexpr int kHistoryMenuBase = 5000;
 
-constexpr int kTabBarHeight = 34;
-constexpr int kToolbarHeight = 42;
+constexpr int kTabBarHeight = 38;
+constexpr int kToolbarHeight = 44;
 
 constexpr UINT kAddressChangedMessage = WM_APP + 1;
 constexpr UINT kTitleChangedMessage = WM_APP + 2;
@@ -108,6 +109,7 @@ HWND g_reload_button = nullptr;
 HWND g_address_bar = nullptr;
 HWND g_go_button = nullptr;
 HWND g_new_tab_button = nullptr;
+HWND g_menu_button = nullptr;
 HWND g_close_tab_button = nullptr;
 HWND g_bookmark_button = nullptr;
 HWND g_history_button = nullptr;
@@ -1226,9 +1228,9 @@ void ResizeControls(HWND window) {
   RECT client{};
   GetClientRect(window, &client);
   const int width = client.right - client.left;
-  const int toolbar_y = kTabBarHeight + 8;
+  const int toolbar_y = kTabBarHeight + 6;
   const bool compact_toolbar = width < 940;
-  const bool minimal_toolbar = width < 600;
+  const bool minimal_toolbar = width < 590;
   const bool compact_find = width < 420;
 
   auto show_control = [](HWND control, bool visible) {
@@ -1245,33 +1247,36 @@ void ResizeControls(HWND window) {
   show_control(g_downloads_button, !compact_toolbar);
   show_control(g_vpn_toolbar_button, !compact_toolbar);
 
-  const int address_left = minimal_toolbar ? 8 : 226;
-  const int address_right_reserve = 86;
-  const int address_width = compact_toolbar
-      ? std::max(80, width - address_left - address_right_reserve)
-      : std::max(100, width - 820);
-  if (g_back_button) MoveWindow(g_back_button, 8, toolbar_y, 64, 26, TRUE);
-  if (g_forward_button) MoveWindow(g_forward_button, 76, toolbar_y, 70, 26, TRUE);
-  if (g_reload_button) MoveWindow(g_reload_button, 150, toolbar_y, 70, 26, TRUE);
+  const int address_left = minimal_toolbar ? 52 : 170;
+  const int action_reserve = compact_toolbar ? 44 : 304;
+  const int address_width = std::max(100, width - address_left - action_reserve);
+  if (g_menu_button) MoveWindow(g_menu_button, 8, toolbar_y, 34, 34, TRUE);
+  if (g_back_button) MoveWindow(g_back_button, 48, toolbar_y, 34, 34, TRUE);
+  if (g_forward_button) MoveWindow(g_forward_button, 86, toolbar_y, 34, 34, TRUE);
+  if (g_reload_button) MoveWindow(g_reload_button, 124, toolbar_y, 34, 34, TRUE);
   if (g_address_bar)
-    MoveWindow(g_address_bar, address_left, toolbar_y, address_width, 26, TRUE);
+    MoveWindow(g_address_bar, address_left, toolbar_y, address_width, 34, TRUE);
 
   if (!compact_toolbar) {
-    if (g_extensions_button) MoveWindow(g_extensions_button, width - 574, toolbar_y, 76, 26, TRUE);
-    if (g_private_tab_button) MoveWindow(g_private_tab_button, width - 490, toolbar_y, 76, 26, TRUE);
-    if (g_bookmark_button) MoveWindow(g_bookmark_button, width - 406, toolbar_y, 62, 26, TRUE);
-    if (g_history_button) MoveWindow(g_history_button, width - 340, toolbar_y, 62, 26, TRUE);
-    if (g_downloads_button) MoveWindow(g_downloads_button, width - 264, toolbar_y, 74, 26, TRUE);
-    if (g_vpn_toolbar_button) MoveWindow(g_vpn_toolbar_button, width - 174, toolbar_y, 84, 26, TRUE);
+    if (g_extensions_button) MoveWindow(g_extensions_button, width - 286, toolbar_y, 36, 34, TRUE);
+    if (g_private_tab_button) MoveWindow(g_private_tab_button, width - 246, toolbar_y, 36, 34, TRUE);
+    if (g_bookmark_button) MoveWindow(g_bookmark_button, width - 206, toolbar_y, 36, 34, TRUE);
+    if (g_history_button) MoveWindow(g_history_button, width - 166, toolbar_y, 36, 34, TRUE);
+    if (g_downloads_button) MoveWindow(g_downloads_button, width - 126, toolbar_y, 36, 34, TRUE);
+    if (g_vpn_toolbar_button) MoveWindow(g_vpn_toolbar_button, width - 86, toolbar_y, 76, 34, TRUE);
   }
   if (g_status_bar)
     MoveWindow(g_status_bar, 8, client.bottom - kStatusBarHeight,
                std::max(100, width - 16), 20, TRUE);
-  if (g_go_button) MoveWindow(g_go_button, width - 78, toolbar_y, 36, 26, TRUE);
-  if (g_close_tab_button) MoveWindow(g_close_tab_button, width - 38, toolbar_y, 30, 26, TRUE);
-  if (g_new_tab_button) MoveWindow(g_new_tab_button, width - 42, 3, 36, 28, TRUE);
+  if (g_go_button) {
+    if (!compact_toolbar) MoveWindow(g_go_button, width - 326, toolbar_y, 34, 34, TRUE);
+    else MoveWindow(g_go_button, width - 42, toolbar_y, 34, 34, TRUE);
+  }
+  if (g_close_tab_button) MoveWindow(g_close_tab_button, width - 82, 5, 32, 30, TRUE);
+  if (g_new_tab_button) MoveWindow(g_new_tab_button, width - 44, 5, 36, 30, TRUE);
+  if (g_tab_control) MoveWindow(g_tab_control, 8, 4, std::max(120, width - 98), 32, TRUE);
 
-  const int find_y = kTabBarHeight + kToolbarHeight + 4;
+  const int find_y = kTabBarHeight + kToolbarHeight + 2;
   show_control(g_find_previous, !compact_find);
   show_control(g_find_next, !compact_find);
   show_control(g_zoom_out, !compact_find);
@@ -1280,14 +1285,14 @@ void ResizeControls(HWND window) {
   if (g_find_bar) {
     const int find_width = compact_find ? std::max(80, width - 16)
                                         : std::max(120, width - 260);
-    MoveWindow(g_find_bar, 8, find_y, find_width, 24, TRUE);
+    MoveWindow(g_find_bar, 8, find_y, find_width, 26, TRUE);
   }
   if (!compact_find) {
-    if (g_find_previous) MoveWindow(g_find_previous, width - 244, find_y, 56, 24, TRUE);
-    if (g_find_next) MoveWindow(g_find_next, width - 184, find_y, 56, 24, TRUE);
-    if (g_zoom_out) MoveWindow(g_zoom_out, width - 120, find_y, 34, 24, TRUE);
-    if (g_zoom_reset) MoveWindow(g_zoom_reset, width - 82, find_y, 44, 24, TRUE);
-    if (g_zoom_in) MoveWindow(g_zoom_in, width - 34, find_y, 30, 24, TRUE);
+    if (g_find_previous) MoveWindow(g_find_previous, width - 244, find_y, 56, 26, TRUE);
+    if (g_find_next) MoveWindow(g_find_next, width - 184, find_y, 56, 26, TRUE);
+    if (g_zoom_out) MoveWindow(g_zoom_out, width - 120, find_y, 34, 26, TRUE);
+    if (g_zoom_reset) MoveWindow(g_zoom_reset, width - 82, find_y, 44, 26, TRUE);
+    if (g_zoom_in) MoveWindow(g_zoom_in, width - 34, find_y, 30, 26, TRUE);
   }
 
   if (g_handler) {
@@ -1356,53 +1361,58 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
           0, 3, 36, 28, window,
           reinterpret_cast<HMENU>(static_cast<INT_PTR>(kNewTabButtonId)),
           GetModuleHandleW(nullptr), nullptr);
+      g_menu_button = CreateWindowExW(
+          0, L"BUTTON", L"☰", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+          8, 42, 34, 34, window,
+          reinterpret_cast<HMENU>(static_cast<INT_PTR>(kMenuButtonId)),
+          GetModuleHandleW(nullptr), nullptr);
       g_back_button = CreateWindowExW(
-          0, L"BUTTON", L"Back", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
-          8, 42, 64, 26, window,
+          0, L"BUTTON", L"‹", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+          48, 42, 34, 34, window,
           reinterpret_cast<HMENU>(static_cast<INT_PTR>(kBackButtonId)),
           GetModuleHandleW(nullptr), nullptr);
       g_forward_button = CreateWindowExW(
-          0, L"BUTTON", L"Forward", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
-          76, 42, 70, 26, window,
+          0, L"BUTTON", L"›", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+          86, 42, 34, 34, window,
           reinterpret_cast<HMENU>(static_cast<INT_PTR>(kForwardButtonId)),
           GetModuleHandleW(nullptr), nullptr);
       g_reload_button = CreateWindowExW(
-          0, L"BUTTON", L"Reload", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
-          150, 42, 70, 26, window,
+          0, L"BUTTON", L"↻", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+          124, 42, 34, 34, window,
           reinterpret_cast<HMENU>(static_cast<INT_PTR>(kReloadButtonId)),
           GetModuleHandleW(nullptr), nullptr);
       g_address_bar = CreateWindowExW(
           WS_EX_CLIENTEDGE, L"EDIT", L"https://example.com",
           WS_CHILD | WS_VISIBLE | ES_LEFT | ES_AUTOHSCROLL,
-          226, 42, 500, 26, window,
+          170, 42, 500, 34, window,
           reinterpret_cast<HMENU>(static_cast<INT_PTR>(kAddressBarId)),
           GetModuleHandleW(nullptr), nullptr);
       g_go_button = CreateWindowExW(
-          0, L"BUTTON", L"Go", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
-          740, 42, 48, 26, window,
+          0, L"BUTTON", L"→", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+          740, 42, 34, 34, window,
           reinterpret_cast<HMENU>(static_cast<INT_PTR>(kGoButtonId)),
           GetModuleHandleW(nullptr), nullptr);
       g_bookmark_button = CreateWindowExW(
-          0, L"BUTTON", L"Bookmark", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
-          0, 42, 62, 26, window,
+          0, L"BUTTON", L"☆", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+          0, 42, 36, 34, window,
           reinterpret_cast<HMENU>(static_cast<INT_PTR>(kBookmarkButtonId)),
           GetModuleHandleW(nullptr), nullptr);
       g_status_bar = CreateWindowExW(
           0, L"STATIC", L"Ready", WS_CHILD | WS_VISIBLE | SS_LEFT,
           8, 0, 500, 20, window, nullptr, GetModuleHandleW(nullptr), nullptr);
       g_history_button = CreateWindowExW(
-          0, L"BUTTON", L"History", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
-          0, 42, 62, 26, window,
+          0, L"BUTTON", L"◷", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+          0, 42, 36, 34, window,
           reinterpret_cast<HMENU>(static_cast<INT_PTR>(kHistoryButtonId)),
           GetModuleHandleW(nullptr), nullptr);
       g_downloads_button = CreateWindowExW(
-          0, L"BUTTON", L"Downloads", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
-          0, 42, 62, 26, window,
+          0, L"BUTTON", L"↓", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+          0, 42, 36, 34, window,
           reinterpret_cast<HMENU>(static_cast<INT_PTR>(kDownloadsButtonId)),
           GetModuleHandleW(nullptr), nullptr);
       g_extensions_button = CreateWindowExW(
-          0, L"BUTTON", L"Extensions", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
-          0, 42, 76, 26, window,
+          0, L"BUTTON", L"▦", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+          0, 42, 36, 34, window,
           reinterpret_cast<HMENU>(static_cast<INT_PTR>(kExtensionsButtonId)),
           GetModuleHandleW(nullptr), nullptr);
       g_vpn_toolbar_button = CreateWindowExW(
@@ -1411,8 +1421,8 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
           reinterpret_cast<HMENU>(static_cast<INT_PTR>(kVpnToolbarButtonId)),
           GetModuleHandleW(nullptr), nullptr);
       g_private_tab_button = CreateWindowExW(
-          0, L"BUTTON", L"Private", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
-          0, 42, 76, 26, window,
+          0, L"BUTTON", L"◉", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+          0, 42, 36, 34, window,
           reinterpret_cast<HMENU>(static_cast<INT_PTR>(kPrivateTabButtonId)),
           GetModuleHandleW(nullptr), nullptr);
       g_find_bar = CreateWindowExW(
@@ -1447,12 +1457,12 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
           reinterpret_cast<HMENU>(static_cast<INT_PTR>(kZoomInId)),
           GetModuleHandleW(nullptr), nullptr);
       g_close_tab_button = CreateWindowExW(
-          0, L"BUTTON", L"X", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
-          792, 42, 32, 26, window,
+          0, L"BUTTON", L"×", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+          792, 5, 32, 30, window,
           reinterpret_cast<HMENU>(static_cast<INT_PTR>(kCloseTabButtonId)),
           GetModuleHandleW(nullptr), nullptr);
       if (!g_tab_control || !g_new_tab_button || !g_back_button || !g_forward_button ||
-          !g_reload_button || !g_address_bar || !g_go_button ||
+          !g_menu_button || !g_reload_button || !g_address_bar || !g_go_button ||
           !g_close_tab_button || !g_bookmark_button || !g_history_button ||
           !g_downloads_button || !g_private_tab_button || !g_extensions_button ||
           !g_vpn_toolbar_button ||
@@ -1461,8 +1471,7 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
       ApplyTheme(window);
       SetWindowSubclass(g_address_bar, AddressBarSubclassProc, 1, 0);
       SetWindowSubclass(g_find_bar, AddressBarSubclassProc, 2, 0);
-      SetMenu(window, CreateMainMenu());
-      DrawMenuBar(window);
+      // Menus are opened from the icon-led toolbar menu button.
       RefreshVpnToolbar();
       SetTimer(window, kVpnStatusTimerId, kVpnStatusIntervalMs, nullptr);
       return 0;
@@ -1500,6 +1509,19 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
     }
     case WM_COMMAND: {
       const int command = LOWORD(wparam);
+      if (command == kMenuButtonId) {
+        HMENU menu = CreateMainMenu();
+        if (menu) {
+          RECT bounds{};
+          GetWindowRect(g_menu_button, &bounds);
+          TrackPopupMenu(menu, TPM_LEFTALIGN | TPM_TOPALIGN | TPM_RIGHTBUTTON,
+                         bounds.left, bounds.bottom, 0, window, nullptr);
+          DestroyMenu(menu);
+          g_history_menu = nullptr;
+          g_bookmarks_menu = nullptr;
+        }
+        return 0;
+      }
       if (command == kExtensionsButtonId) {
         ShowExtensionsWindow(window);
         return 0;
