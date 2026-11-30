@@ -54,7 +54,8 @@ bool BrowserCtrlHandler::CreateTab(
   RECT client{};
   GetClientRect(main_window_, &client);
   CefWindowInfo window_info;
-  BrowserCtrl::Engine::ConfigureBrowserWindow(window_info, main_window_, client);
+  BrowserCtrl::Engine::ConfigureBrowserWindow(
+      window_info, main_window_, client, vertical_tabs_enabled_, vertical_tabs_width_);
 
   CefBrowserSettings settings;
   ++pending_creations_;
@@ -94,16 +95,23 @@ void BrowserCtrlHandler::CloseTab(int identifier) {
   tab->browser->GetHost()->CloseBrowser(false);
 }
 
-void BrowserCtrlHandler::ResizeBrowsers(int width, int height) {
+void BrowserCtrlHandler::SetVerticalTabsLayout(bool enabled, int width) {
+  vertical_tabs_enabled_ = enabled;
+  vertical_tabs_width_ = width;
+}
+
+void BrowserCtrlHandler::ResizeBrowsers() {
+  if (!main_window_) return;
+  RECT client{};
+  GetClientRect(main_window_, &client);
+  const RECT bounds = BrowserCtrl::Engine::GetBrowserContentBounds(
+      client, vertical_tabs_enabled_, vertical_tabs_width_);
+  const int width = bounds.right - bounds.left;
+  const int height = bounds.bottom - bounds.top;
   for (auto& tab : tabs_) {
     if (!tab.browser) continue;
     HWND child = tab.browser->GetHost()->GetWindowHandle();
-    if (child) {
-      RECT client{};
-      GetClientRect(main_window_, &client);
-      const RECT bounds = BrowserCtrl::Engine::GetBrowserContentBounds(client);
-      MoveWindow(child, bounds.left, bounds.top, width, height, TRUE);
-    }
+    if (child) MoveWindow(child, bounds.left, bounds.top, width, height, TRUE);
   }
   ShowActiveBrowser();
 }
