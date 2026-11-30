@@ -1,15 +1,20 @@
 #pragma once
 
+#include <windows.h>
+
 #include <string>
 #include <vector>
 
 namespace BrowserCtrl::Vpn {
 
-// Returns the names of active Windows-managed VPN connections.
-// This reports OS connection state; it does not validate routing or privacy.
+std::vector<std::wstring> GetConfiguredVpnEntries();
 std::vector<std::wstring> GetActiveConnections();
 
-// Opens the Windows VPN settings page for provider and connection setup.
+bool ConnectEntry(const std::wstring& entry_name, HWND owner,
+                  DWORD* error_code);
+bool DisconnectEntry(const std::wstring& entry_name, DWORD* error_code);
+std::wstring GetErrorText(DWORD error_code);
+
 bool OpenWindowsVpnSettings();
 
 }  // namespace BrowserCtrl::Vpn
