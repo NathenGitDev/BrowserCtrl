@@ -10,10 +10,12 @@ class RuleStore final {
  public:
   bool Load(const std::wstring& path,
             std::vector<std::wstring>& blocked,
-            std::vector<std::wstring>& allowed) const;
+            std::vector<std::wstring>& allowed,
+            bool& enabled) const;
   bool Save(const std::wstring& path,
             const std::vector<std::wstring>& blocked,
-            const std::vector<std::wstring>& allowed) const;
+            const std::vector<std::wstring>& allowed,
+            bool enabled) const;
 };
 
 }  // namespace BrowserCtrl::AdBlock
