@@ -42,7 +42,7 @@ Northstar's ad blocker is enabled by default. It filters matching HTTP(S) subres
 
 ## VPN integration
 
-Open **Tools → VPN status...** to see active Windows-managed VPN connections or open the Windows VPN settings page. Northstar uses the Windows VPN configuration and an independent VPN provider; it does not include VPN servers, create a tunnel itself, or currently route browser traffic through a separate per-browser tunnel. An active-connection indicator is only a report from Windows and is not proof that every app or destination is routed through the VPN. Configure and verify your provider's connection and routing in Windows before relying on it.
+Open **Tools → VPN status...** to view saved Windows VPN profiles, connect, disconnect, refresh connection status, or open Windows VPN settings. Northstar uses Windows Remote Access Service (RAS) and the profile already configured in Windows. Connecting opens the standard Windows RAS dialog; Windows handles authentication and Northstar does not collect or store VPN passwords. A compatible VPN profile and provider/server are still required. This is a system-level Windows connection, not a Northstar-operated VPN service or a per-browser tunnel. Windows reporting a connected profile does not prove that every app or destination is routed through it.
 
 ## Keyboard shortcuts
 
