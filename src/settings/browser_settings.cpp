@@ -3,6 +3,8 @@
 #include <windows.h>
 
 #include <utility>
+#include <iterator>
+#include <cstddef>
 
 namespace BrowserCtrl::Settings {
 namespace {
