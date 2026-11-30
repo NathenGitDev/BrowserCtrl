@@ -110,6 +110,7 @@ HWND g_address_bar = nullptr;
 HWND g_go_button = nullptr;
 HWND g_new_tab_button = nullptr;
 HWND g_menu_button = nullptr;
+HWND g_toolbar_tooltip = nullptr;
 HWND g_close_tab_button = nullptr;
 HWND g_bookmark_button = nullptr;
 HWND g_history_button = nullptr;
@@ -676,9 +677,11 @@ void RefreshTabButtons(HWND window) {
   }
   RECT client{};
   GetClientRect(window, &client);
-  MoveWindow(g_tab_control, 8, 3, std::max(80, client.right - 56), 30, TRUE);
+  MoveWindow(g_tab_control, 8, 4, std::max(120, client.right - 98), 32, TRUE);
+  if (g_close_tab_button)
+    MoveWindow(g_close_tab_button, client.right - 82, 5, 32, 30, TRUE);
   if (g_new_tab_button) {
-    MoveWindow(g_new_tab_button, client.right - 42, 3, 36, 28, TRUE);
+    MoveWindow(g_new_tab_button, client.right - 44, 5, 36, 30, TRUE);
     ShowWindow(g_new_tab_button, SW_SHOW);
   }
 }
@@ -859,7 +862,7 @@ void RefreshVpnToolbar() {
   if (!g_vpn_toolbar_button || !IsWindow(g_vpn_toolbar_button)) return;
   const auto active = BrowserCtrl::Vpn::GetActiveConnections();
   SetWindowTextW(g_vpn_toolbar_button,
-                 active.empty() ? L"VPN: Off" : L"VPN: On");
+                 active.empty() ? L"○ VPN" : L"● VPN");
 }
 
 bool ContainsVpnEntry(
@@ -1469,6 +1472,40 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
           !g_find_bar || !g_find_previous || !g_find_next || !g_zoom_out ||
           !g_zoom_reset || !g_zoom_in || !g_status_bar) return -1;
       ApplyTheme(window);
+      g_toolbar_tooltip = CreateWindowExW(
+          WS_EX_TOPMOST, TOOLTIPS_CLASSW, nullptr,
+          WS_POPUP | TTS_ALWAYSTIP | TTS_NOPREFIX,
+          CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT, CW_USEDEFAULT,
+          window, nullptr, GetModuleHandleW(nullptr), nullptr);
+      if (g_toolbar_tooltip) {
+        SetWindowPos(g_toolbar_tooltip, HWND_TOPMOST, 0, 0, 0, 0,
+                     SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        const auto add_tip = [window](HWND control, const wchar_t* text) {
+          if (!control || !g_toolbar_tooltip) return;
+          TOOLINFOW tip{};
+          tip.cbSize = sizeof(tip);
+          tip.uFlags = TTF_IDISHWND | TTF_SUBCLASS;
+          tip.hwnd = window;
+          tip.uId = reinterpret_cast<UINT_PTR>(control);
+          tip.lpszText = const_cast<LPWSTR>(text);
+          SendMessageW(g_toolbar_tooltip, TTM_ADDTOOLW, 0,
+                       reinterpret_cast<LPARAM>(&tip));
+        };
+        add_tip(g_menu_button, L"Menu");
+        add_tip(g_back_button, L"Go back");
+        add_tip(g_forward_button, L"Go forward");
+        add_tip(g_reload_button, L"Reload or stop");
+        add_tip(g_address_bar, L"Search or enter a web address");
+        add_tip(g_go_button, L"Go to address");
+        add_tip(g_bookmark_button, L"Bookmark this page");
+        add_tip(g_history_button, L"Browsing history");
+        add_tip(g_downloads_button, L"Downloads");
+        add_tip(g_extensions_button, L"Extensions");
+        add_tip(g_private_tab_button, L"Open a private tab");
+        add_tip(g_vpn_toolbar_button, L"Windows VPN status");
+        add_tip(g_close_tab_button, L"Close current tab");
+        add_tip(g_new_tab_button, L"Open a new tab");
+      }
       SetWindowSubclass(g_address_bar, AddressBarSubclassProc, 1, 0);
       SetWindowSubclass(g_find_bar, AddressBarSubclassProc, 2, 0);
       // Menus are opened from the icon-led toolbar menu button.
@@ -1810,6 +1847,9 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
       break;
     case WM_DESTROY:
       KillTimer(window, kVpnStatusTimerId);
+      if (g_toolbar_tooltip) DestroyWindow(g_toolbar_tooltip);
+      g_toolbar_tooltip = nullptr;
+      g_menu_button = nullptr;
       g_vpn_toolbar_button = nullptr;
       g_history_menu = nullptr;
       g_bookmarks_menu = nullptr;
@@ -1821,7 +1861,7 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
 }  // namespace
 
 HWND CreateMainWindow(HINSTANCE instance) {
-  INITCOMMONCONTROLSEX controls{sizeof(controls), ICC_STANDARD_CLASSES | ICC_LISTVIEW_CLASSES | ICC_TAB_CLASSES};
+  INITCOMMONCONTROLSEX controls{sizeof(controls), ICC_STANDARD_CLASSES | ICC_LISTVIEW_CLASSES | ICC_TAB_CLASSES | ICC_BAR_CLASSES};
   InitCommonControlsEx(&controls);
 
   WNDCLASSEXW window_class{};
