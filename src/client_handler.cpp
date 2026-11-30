@@ -5,6 +5,8 @@
 #include "include/internal/cef_types_runtime.h"
 #include "privacy/privacy_context.h"
 #include "engine/browser_layout.h"
+#include "engine/browser_window_config.h"
+#include "privacy/privacy_policy.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -50,14 +52,8 @@ bool BrowserCtrlHandler::CreateTab(
 
   RECT client{};
   GetClientRect(main_window_, &client);
-  const RECT bounds = BrowserCtrl::Engine::GetBrowserContentBounds(client);
   CefWindowInfo window_info;
-  window_info.SetAsChild(
-      main_window_,
-      CefRect(bounds.left, bounds.top, bounds.right - bounds.left,
-              bounds.bottom - bounds.top));
-  // Chrome runtime + Chrome style is required for Chromium extension support.
-  window_info.runtime_style = CEF_RUNTIME_STYLE_CHROME;
+  BrowserCtrl::Engine::ConfigureBrowserWindow(window_info, main_window_, client);
 
   CefBrowserSettings settings;
   ++pending_creations_;
@@ -322,8 +318,8 @@ void BrowserCtrlHandler::OnDownloadUpdated(
   // callback cannot reclassify private activity as a normal download.
   CefRefPtr<CefRequestContext> request_context;
   if (browser) request_context = browser->GetHost()->GetRequestContext();
-  const bool private_request_context = request_context &&
-      !request_context->IsGlobal() && request_context->GetCachePath().empty();
+  const bool private_request_context =
+      BrowserCtrl::Privacy::IsPrivateRequestContext(request_context);
   record->info.is_private = record->info.is_private ||
       (browser && (IsPrivateTab(browser->GetIdentifier()) ||
                    private_request_context));
