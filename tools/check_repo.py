@@ -240,6 +240,37 @@ def check_component_module_boundaries(root=ROOT):
     return errors
 
 
+
+def check_adblock_module_boundaries(root=ROOT):
+    cmake = (root / "CMakeLists.txt").read_text(encoding="utf-8")
+    handler_header = (root / "src/client_handler.h").read_text(encoding="utf-8")
+    handler_source = (root / "src/client_handler.cpp").read_text(encoding="utf-8")
+    blocker_header = (root / "src/adblock/adblocker.h").read_text(encoding="utf-8")
+    blocker_source = (root / "src/adblock/adblocker.cpp").read_text(encoding="utf-8")
+    rules_header = (root / "src/adblock/adblock_rules.h").read_text(encoding="utf-8")
+    rules_source = (root / "src/adblock/adblock_rules.cpp").read_text(encoding="utf-8")
+    errors = []
+    for source in ("src/adblock/adblocker.cpp", "src/adblock/adblock_rules.cpp"):
+        if source not in cmake:
+            errors.append(f"CMake does not compile ad-blocking module: {source}")
+    for symbol, source in (("ShouldBlockUrl", blocker_source),
+                           ("SetEnabled", blocker_source),
+                           ("GetBlockedRequestCount", blocker_source),
+                           ("ExtractHost", rules_source),
+                           ("IsBlockedHost", rules_source)):
+        if symbol not in blocker_header + rules_header or symbol not in source:
+            errors.append(f"ad-blocking module is missing connected API: {symbol}")
+    if "GetRequestHandler" not in handler_header or "GetResourceRequestHandler" not in handler_source:
+        errors.append("CEF request handler is not connected to the ad blocker")
+    if "OnBeforeResourceLoad" not in handler_source or "RV_CANCEL" not in handler_source:
+        errors.append("CEF resource requests are not canceled when a rule matches")
+    if "ad_blocker_.ShouldBlockUrl" not in handler_source:
+        errors.append("browser request callback does not delegate to the ad-blocking module")
+    if "src/adblock" not in (root / "tools/project_layout.py").read_text(encoding="utf-8"):
+        errors.append("ad-blocking files are missing from the declared project layout")
+    return errors
+
+
 def main():
     checks = (
         ("required project files", check_required_files),
@@ -253,6 +284,7 @@ def main():
         ("native menus, tabs, and report lists", check_native_ui),
         ("modular GUI helper boundaries", check_gui_module_boundaries),
         ("component module boundaries", check_component_module_boundaries),
+        ("ad-blocking request interception", check_adblock_module_boundaries),
     )
     failures = []
     for label, check in checks:
