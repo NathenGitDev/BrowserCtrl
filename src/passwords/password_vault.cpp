@@ -26,6 +26,18 @@ void SetError(std::wstring* error, const wchar_t* message) {
   if (error) *error = message;
 }
 
+void WipeString(std::wstring& value) {
+  if (!value.empty())
+    SecureZeroMemory(value.data(), value.size() * sizeof(wchar_t));
+  value.clear();
+}
+
+void WipeEntry(PasswordEntry& entry) {
+  WipeString(entry.username);
+  WipeString(entry.password);
+  WipeString(entry.notes);
+}
+
 template <typename T>
 void AppendValue(std::vector<BYTE>& output, T value) {
   const auto* bytes = reinterpret_cast<const BYTE*>(&value);
@@ -99,13 +111,24 @@ bool Deserialize(const std::vector<BYTE>& input,
     std::wstring* fields[] = {
         &entry.id, &entry.title, &entry.website,
         &entry.username, &entry.password, &entry.notes};
+    bool fields_valid = true;
     for (auto* field : fields) {
-      if (!ReadString(input, offset, *field)) return false;
+      if (!ReadString(input, offset, *field)) {
+        fields_valid = false;
+        break;
+      }
     }
-    if (entry.id.empty() || entry.title.empty()) return false;
+    if (!fields_valid || entry.id.empty() || entry.title.empty()) {
+      WipeEntry(entry);
+      for (auto& parsed_entry : parsed) WipeEntry(parsed_entry);
+      return false;
+    }
     parsed.push_back(std::move(entry));
   }
-  if (offset != input.size()) return false;
+  if (offset != input.size()) {
+    for (auto& parsed_entry : parsed) WipeEntry(parsed_entry);
+    return false;
+  }
   entries = std::move(parsed);
   return true;
 }
@@ -276,17 +299,7 @@ bool PasswordVault::Save(std::wstring* error) {
 }
 
 void PasswordVault::Lock() {
-  for (auto& entry : entries_) {
-    if (!entry.password.empty())
-      SecureZeroMemory(entry.password.data(),
-                       entry.password.size() * sizeof(wchar_t));
-    if (!entry.notes.empty())
-      SecureZeroMemory(entry.notes.data(),
-                       entry.notes.size() * sizeof(wchar_t));
-    if (!entry.username.empty())
-      SecureZeroMemory(entry.username.data(),
-                       entry.username.size() * sizeof(wchar_t));
-  }
+  for (auto& entry : entries_) WipeEntry(entry);
   entries_.clear();
   loaded_ = false;
 }
@@ -302,10 +315,15 @@ bool PasswordVault::Add(const PasswordEntry& source) {
       entries_.size() >= kMaximumEntries) return false;
   PasswordEntry entry = source;
   if (entry.id.empty()) entry.id = CreateIdentifier();
-  if (entry.id.empty()) return false;
-  if (std::any_of(entries_.begin(), entries_.end(),
-      [&entry](const PasswordEntry& item) { return item.id == entry.id; }))
+  if (entry.id.empty()) {
+    WipeEntry(entry);
     return false;
+  }
+  if (std::any_of(entries_.begin(), entries_.end(),
+      [&entry](const PasswordEntry& item) { return item.id == entry.id; })) {
+    WipeEntry(entry);
+    return false;
+  }
   entries_.push_back(std::move(entry));
   return true;
 }
@@ -315,12 +333,7 @@ bool PasswordVault::Update(const PasswordEntry& entry) {
   const auto found = std::find_if(entries_.begin(), entries_.end(),
       [&entry](const PasswordEntry& item) { return item.id == entry.id; });
   if (found == entries_.end()) return false;
-  if (!found->password.empty())
-    SecureZeroMemory(found->password.data(), found->password.size() * sizeof(wchar_t));
-  if (!found->notes.empty())
-    SecureZeroMemory(found->notes.data(), found->notes.size() * sizeof(wchar_t));
-  if (!found->username.empty())
-    SecureZeroMemory(found->username.data(), found->username.size() * sizeof(wchar_t));
+  WipeEntry(*found);
   *found = entry;
   return true;
 }
@@ -330,15 +343,7 @@ bool PasswordVault::Remove(const std::wstring& id) {
   const auto found = std::find_if(entries_.begin(), entries_.end(),
       [&id](const PasswordEntry& item) { return item.id == id; });
   if (found == entries_.end()) return false;
-  if (!found->password.empty())
-    SecureZeroMemory(found->password.data(),
-                     found->password.size() * sizeof(wchar_t));
-  if (!found->notes.empty())
-    SecureZeroMemory(found->notes.data(),
-                     found->notes.size() * sizeof(wchar_t));
-  if (!found->username.empty())
-    SecureZeroMemory(found->username.data(),
-                     found->username.size() * sizeof(wchar_t));
+  WipeEntry(*found);
   entries_.erase(found);
   return true;
 }
