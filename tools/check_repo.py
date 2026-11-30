@@ -315,6 +315,8 @@ def check_vpn_module_boundaries(root=ROOT):
     source = (root / "src/vpn/system_vpn.cpp").read_text(encoding="utf-8")
     provider_header = (root / "src/vpn/windows_vpn_provider.h").read_text(encoding="utf-8")
     provider_source = (root / "src/vpn/windows_vpn_provider.cpp").read_text(encoding="utf-8")
+    provider_header = (root / "src/vpn/windows_vpn_provider.h").read_text(encoding="utf-8")
+    provider_source = (root / "src/vpn/windows_vpn_provider.cpp").read_text(encoding="utf-8")
     gui = (root / "src/gui/browser_window.cpp").read_text(encoding="utf-8")
     layout = (root / "tools/project_layout.py").read_text(encoding="utf-8")
     errors = []
