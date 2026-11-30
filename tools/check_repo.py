@@ -168,9 +168,9 @@ def check_native_ui(root=ROOT):
         errors.append("native edit controls must route browser shortcuts to the main window")
     if "message == WM_KEYDOWN || message == WM_SYSKEYDOWN" not in gui:
         errors.append("Alt-based navigation shortcuts must handle system-key messages")
-    if String.raw`L"New tab\tCtrl+T"` not in gui:
+    if r'L"New tab\tCtrl+T"' not in gui:
         errors.append("native menu shortcut labels must use a real tab separator")
-    if String.raw`L"New tab\\tCtrl+T"` in gui:
+    if r'L"New tab\\tCtrl+T"' in gui:
         errors.append("native menu labels must not display literal backslash-t text")
     for breakpoint in ("width < 840", "width < 600", "width < 420"):
         if breakpoint not in gui:
