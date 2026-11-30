@@ -4,7 +4,8 @@ from pathlib import Path
 
 MODULES = {
     "src/adblock": ("adblocker.h", "adblocker.cpp",
-                    "adblock_rules.h", "adblock_rules.cpp"),
+                    "adblock_rules.h", "adblock_rules.cpp",
+                    "adblock_store.h", "adblock_store.cpp"),
     "src/engine": ("browser_layout.h", "browser_layout.cpp",
                    "browser_window_config.h", "browser_window_config.cpp"),
     "src/extensions": ("extension_manager.h", "extension_manager.cpp",
