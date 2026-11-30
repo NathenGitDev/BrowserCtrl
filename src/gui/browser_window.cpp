@@ -682,7 +682,7 @@ void RefreshAdBlockWindow() {
 std::wstring ReadAdBlockDomain() {
   wchar_t buffer[256]{};
   GetWindowTextW(g_adblock_domain_edit, buffer,
-                 static_cast<int>(std::size(buffer)));
+                 static_cast<int>((sizeof(buffer) / sizeof(buffer[0]))));
   std::wstring value(buffer);
   const size_t first = value.find_first_not_of(L" \\t\\r\\n");
   if (first == std::wstring::npos) return {};
