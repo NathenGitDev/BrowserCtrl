@@ -94,12 +94,13 @@ std::vector<VpnProfile> GetConfiguredVpnEntries() {
   return vpn_entries;
 }
 
-std::vector<std::wstring> GetActiveConnections() {
-  std::vector<std::wstring> active;
+std::vector<VpnConnection> GetActiveConnections() {
+  std::vector<VpnConnection> active;
   for (const auto& connection : EnumerateConnections()) {
     if (lstrcmpiW(connection.szDeviceType, RASDT_Vpn) == 0 &&
-        connection.szEntryName[0] != L'\0') {
-      active.emplace_back(connection.szEntryName);
+        connection.szEntryName[0] != L'\\0') {
+      active.push_back(VpnConnection{connection.szEntryName,
+                                     connection.szPhonebook});
     }
   }
   return active;
@@ -121,13 +122,20 @@ bool ConnectEntry(const VpnProfile& profile, HWND owner,
   return connected != FALSE;
 }
 
-bool DisconnectEntry(const std::wstring& entry_name, DWORD* error_code) {
+bool DisconnectEntry(const VpnProfile& profile, DWORD* error_code) {
   if (error_code) *error_code = ERROR_NOT_FOUND;
-  if (entry_name.empty()) return false;
+  if (profile.name.empty()) {
+    if (error_code) *error_code = ERROR_INVALID_PARAMETER;
+    return false;
+  }
 
   for (const auto& connection : EnumerateConnections()) {
+    const bool same_name =
+        lstrcmpiW(connection.szEntryName, profile.name.c_str()) == 0;
+    const bool same_phonebook =
+        lstrcmpiW(connection.szPhonebook, profile.phonebook_path.c_str()) == 0;
     if (lstrcmpiW(connection.szDeviceType, RASDT_Vpn) == 0 &&
-        lstrcmpiW(connection.szEntryName, entry_name.c_str()) == 0) {
+        same_name && same_phonebook) {
       const DWORD result = RasHangUpW(connection.hrasconn);
       if (error_code) *error_code = result;
       return result == ERROR_SUCCESS;
@@ -137,14 +145,31 @@ bool DisconnectEntry(const std::wstring& entry_name, DWORD* error_code) {
 }
 
 std::wstring GetErrorText(DWORD error_code) {
-  if (error_code == ERROR_SUCCESS) return L"The operation completed successfully.";
+  if (error_code == ERROR_SUCCESS)
+    return L"The operation completed successfully.";
+  if (error_code == ERROR_CANCELLED)
+    return L"The operation was canceled.";
+
   wchar_t message[512]{};
-  if (RasGetErrorStringW(error_code, message,
-                         static_cast<DWORD>(sizeof(message) / sizeof(message[0]))) ==
-      ERROR_SUCCESS) {
-    return message;
+  DWORD result = RasGetErrorStringW(
+      error_code, message,
+      static_cast<DWORD>(sizeof(message) / sizeof(message[0])));
+  if (result != ERROR_SUCCESS) {
+    message[0] = L'\\0';
+    FormatMessageW(FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS,
+                   nullptr, error_code, MAKELANGID(LANG_NEUTRAL, SUBLANG_DEFAULT),
+                   message, static_cast<DWORD>(sizeof(message) / sizeof(message[0])),
+                   nullptr);
   }
-  return L"Windows RAS error " + std::to_wstring(error_code) + L".";
+
+  std::wstring description(message);
+  while (!description.empty() &&
+         (description.back() == L'\\r' || description.back() == L'\\n' ||
+          description.back() == L' ')) {
+    description.pop_back();
+  }
+  if (description.empty()) description = L"Windows returned an unspecified error.";
+  return description + L" (error " + std::to_wstring(error_code) + L").";
 }
 
 bool OpenSettings() {
