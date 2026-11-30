@@ -4,7 +4,7 @@
 
 namespace BrowserCtrl::Vpn {
 
-std::vector<std::wstring> GetConfiguredVpnEntries() {
+std::vector<VpnProfile> GetConfiguredVpnEntries() {
   return WindowsProvider::GetConfiguredVpnEntries();
 }
 
@@ -12,9 +12,11 @@ std::vector<std::wstring> GetActiveConnections() {
   return WindowsProvider::GetActiveConnections();
 }
 
-bool ConnectEntry(const std::wstring& entry_name, HWND owner,
+bool ConnectEntry(const VpnProfile& profile, HWND owner,
                   DWORD* error_code) {
-  return WindowsProvider::ConnectEntry(entry_name, owner, error_code);
+  return WindowsProvider::ConnectEntry(
+      WindowsProvider::VpnProfile{profile.name, profile.phonebook_path},
+      owner, error_code);
 }
 
 bool DisconnectEntry(const std::wstring& entry_name, DWORD* error_code) {
