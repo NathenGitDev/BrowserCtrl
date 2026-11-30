@@ -97,17 +97,21 @@ This includes the persistent Chromium cache, bookmarks, history, session, downlo
         ├── client_app.h/.cpp
         ├── client_handler.h/.cpp
         ├── engine/
-        │   └── browser_layout.h/.cpp
+        │   ├── browser_layout.h/.cpp
+        │   └── browser_window_config.h/.cpp
         ├── extensions/
-        │   └── extension_manager.h/.cpp
+        │   ├── extension_manager.h/.cpp
+        │   └── extension_validation.h/.cpp
         ├── gui/
         │   ├── browser_window.h/.cpp
         │   ├── address_utils.h/.cpp
         │   └── list_view_utils.h/.cpp
         ├── privacy/
-        │   └── privacy_context.h/.cpp
+        │   ├── privacy_context.h/.cpp
+        │   └── privacy_policy.h/.cpp
         └── profile/
-            └── browser_store.h/.cpp
+            ├── browser_store.h/.cpp
+            └── profile_paths.h/.cpp
 
 ## Current limitations and security status
 
