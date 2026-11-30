@@ -58,6 +58,9 @@ class RepositoryCheckTests(unittest.TestCase):
     def test_component_modules_are_separate_and_connected(self):
         self.assertEqual(check_repo.check_component_module_boundaries(), [])
 
+    def test_adblock_module_is_connected_to_cef_requests(self):
+        self.assertEqual(check_repo.check_adblock_module_boundaries(), [])
+
 
 
 if __name__ == "__main__":
