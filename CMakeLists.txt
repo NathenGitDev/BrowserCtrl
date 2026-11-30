@@ -42,7 +42,9 @@ add_executable(BrowserCtrl WIN32
   src/profile/browser_store.cpp
   src/profile/profile_paths.cpp
   src/passwords/password_vault.cpp
+  src/passwords/password_generator.cpp
   src/settings/browser_settings.cpp
+  src/settings/settings_validation.cpp
   src/privacy/privacy_context.cpp
   src/privacy/privacy_policy.cpp
   src/extensions/extension_manager.cpp
@@ -79,6 +81,7 @@ target_link_libraries(BrowserCtrl PRIVATE
   rasapi32
   rasdlg
   crypt32
+  bcrypt
 )
 
 if(DEFINED CEF_STANDARD_LIBS)
