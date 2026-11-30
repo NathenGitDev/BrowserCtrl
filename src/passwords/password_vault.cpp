@@ -311,6 +311,10 @@ bool PasswordVault::Update(const PasswordEntry& entry) {
   const auto found = std::find_if(entries_.begin(), entries_.end(),
       [&entry](const PasswordEntry& item) { return item.id == entry.id; });
   if (found == entries_.end()) return false;
+  if (!found->password.empty())
+    SecureZeroMemory(found->password.data(), found->password.size() * sizeof(wchar_t));
+  if (!found->notes.empty())
+    SecureZeroMemory(found->notes.data(), found->notes.size() * sizeof(wchar_t));
   *found = entry;
   return true;
 }
@@ -323,6 +327,12 @@ bool PasswordVault::Remove(const std::wstring& id) {
   if (!found->password.empty())
     SecureZeroMemory(found->password.data(),
                      found->password.size() * sizeof(wchar_t));
+  if (!found->notes.empty())
+    SecureZeroMemory(found->notes.data(),
+                     found->notes.size() * sizeof(wchar_t));
+  if (!found->username.empty())
+    SecureZeroMemory(found->username.data(),
+                     found->username.size() * sizeof(wchar_t));
   entries_.erase(found);
   return true;
 }
