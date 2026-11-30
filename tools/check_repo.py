@@ -178,6 +178,33 @@ def check_native_ui(root=ROOT):
     return errors
 
 
+
+def check_gui_module_boundaries(root=ROOT):
+    gui = (root / "src/gui/browser_window.cpp").read_text(encoding="utf-8")
+    address_header = (root / "src/gui/address_utils.h").read_text(encoding="utf-8")
+    address_source = (root / "src/gui/address_utils.cpp").read_text(encoding="utf-8")
+    list_header = (root / "src/gui/list_view_utils.h").read_text(encoding="utf-8")
+    list_source = (root / "src/gui/list_view_utils.cpp").read_text(encoding="utf-8")
+    cmake = (root / "CMakeLists.txt").read_text(encoding="utf-8")
+    errors = []
+    for name in ("HasUriScheme", "ShouldSearch", "ToUtf8"):
+        if name not in address_header or name not in address_source:
+            errors.append(f"address utility is missing declaration or implementation: {name}")
+        if name in gui:
+            errors.append(f"address utility implementation still lives in browser_window.cpp: {name}")
+    for name in ("AddListViewColumn", "SetListViewCell"):
+        if name not in list_header or name not in list_source:
+            errors.append(f"list-view utility is missing declaration or implementation: {name}")
+        if name in gui:
+            errors.append(f"list-view helper implementation still lives in browser_window.cpp: {name}")
+    for source in ("src/gui/address_utils.cpp", "src/gui/list_view_utils.cpp"):
+        if source not in cmake:
+            errors.append(f"CMake does not compile extracted GUI module: {source}")
+    if '#include "address_utils.h"' not in gui or '#include "list_view_utils.h"' not in gui:
+        errors.append("browser window does not include the extracted GUI utility interfaces")
+    return errors
+
+
 def main():
     checks = (
         ("required project files", check_required_files),
@@ -188,6 +215,7 @@ def main():
         ("private download classification", check_download_privacy_guards),
         ("privacy, extensions, and engine modules", check_feature_modules),
         ("native menus, tabs, and report lists", check_native_ui),
+        ("modular GUI helper boundaries", check_gui_module_boundaries),
     )
     failures = []
     for label, check in checks:
