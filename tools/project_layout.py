@@ -19,8 +19,10 @@ MODULES = {
                     "privacy_policy.h", "privacy_policy.cpp"),
     "src/profile": ("browser_store.h", "browser_store.cpp",
                     "profile_paths.h", "profile_paths.cpp"),
-    "src/passwords": ("password_vault.h", "password_vault.cpp"),
-    "src/settings": ("browser_settings.h", "browser_settings.cpp"),
+    "src/passwords": ("password_vault.h", "password_vault.cpp",
+                      "password_generator.h", "password_generator.cpp"),
+    "src/settings": ("browser_settings.h", "browser_settings.cpp",
+                     "settings_validation.h", "settings_validation.cpp"),
     "src/vpn": ("system_vpn.h", "system_vpn.cpp",
                 "windows_vpn_provider.h", "windows_vpn_provider.cpp"),
 }
