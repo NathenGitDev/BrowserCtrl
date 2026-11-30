@@ -279,9 +279,10 @@ CefRefPtr<CefRequestHandler> BrowserCtrlHandler::GetRequestHandler() {
 CefRefPtr<CefResourceRequestHandler>
 BrowserCtrlHandler::GetResourceRequestHandler(
     CefRefPtr<CefBrowser>, CefRefPtr<CefFrame>, CefRefPtr<CefRequest>,
-    bool, bool is_download, const CefString&, bool& disable_default_handling) {
+    bool is_navigation, bool is_download, const CefString&,
+    bool& disable_default_handling) {
   disable_default_handling = false;
-  if (is_download || !ad_blocker_.IsEnabled()) return nullptr;
+  if (is_navigation || is_download || !ad_blocker_.IsEnabled()) return nullptr;
   return this;
 }
 
@@ -291,10 +292,7 @@ BrowserCtrlHandler::OnBeforeResourceLoad(
     CefRefPtr<CefRequest> request, CefRefPtr<CefCallback>) {
   if (!request) return RV_CONTINUE;
 
-  const bool main_frame_navigation =
-      frame && frame->IsMain() && request->GetResourceType() == RT_MAIN_FRAME;
-  if (ad_blocker_.ShouldBlockUrl(request->GetURL().ToWString(),
-                                 main_frame_navigation, false)) {
+  if (ad_blocker_.ShouldBlockUrl(request->GetURL().ToWString(), false, false)) {
     return RV_CANCEL;
   }
   return RV_CONTINUE;
