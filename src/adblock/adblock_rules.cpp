@@ -104,7 +104,7 @@ const std::vector<std::wstring>& DefaultBlockedDomains() {
       L"adsrvr.org",
       L"scorecardresearch.com",
       L"pubmatic.com",
-      L"rubiconproject.com",
+      L"rubiconproject.com",\n      L"adform.net", L"adroll.com", L"advertising.com", L"adzerk.net",\n      L"bidswitch.net", L"bluekai.com", L"casalemedia.com",\n      L"contextweb.com", L"demdex.net", L"exelator.com",\n      L"eyeota.net", L"flashtalking.com", L"lijit.com",\n      L"mathtag.com", L"media.net", L"moatads.com", L"openx.net",\n      L"quantserve.com", L"quantcount.com", L"sharethrough.com",\n      L"smartadserver.com", L"spotxchange.com", L"teads.tv",\n      L"turn.com", L"yieldmo.com", L"zemanta.com", L"zedo.com",
   };
   return domains;
 }
