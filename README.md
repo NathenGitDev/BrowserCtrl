@@ -5,7 +5,8 @@ Northstar is an experimental native Windows browser built with **C++ and Chromiu
 ## Browser features
 
 - Multi-tab browsing with a native tab strip, tab switching, creation, and closing
-- Native File, Edit, View, History, Bookmarks, Tools, and Help menus
+- Compact icon-led browser toolbar with a tab strip, responsive navigation actions, and hover tooltips
+- File, Edit, View, History, Bookmarks, Tools, and Help commands are grouped in the toolbar menu
 - Shared dark Fluent-inspired Win32 theme with custom tabs, rounded buttons, and card-style settings panels
 - Report-style download and extension lists with selectable rows and separate status and detail columns
 - Popup windows are redirected into managed tabs and retain the source tab's request context
@@ -21,7 +22,7 @@ Northstar is an experimental native Windows browser built with **C++ and Chromiu
 - Windows VPN profile discovery, connect, and disconnect through Windows RAS
 - Live toolbar indicator that polls Windows-reported VPN connection state and opens the VPN manager
 - Native password manager with a locally DPAPI-encrypted vault and cryptographically random password generation
-- General settings page for the home page and startup session behavior
+- Navigable settings center with General, On startup, and About sections
 
 ## Password manager and settings
 
@@ -29,7 +30,7 @@ Open **Tools → Password manager...** to add, edit, remove, reveal, copy, or ge
 
 **Security limitation:** this first version does not use a separate master password, does not sync, and does not automatically fill website forms. DPAPI ties the encrypted file to the Windows user account; it is not a defense against malware or another process already running as that same user. Copying a password places it on the Windows clipboard, where it remains until another application replaces or clears it. Northstar is still an experimental browser and should not be used for sensitive accounts until its Chromium sandbox and Windows build are properly verified.
 
-Open **Tools → Settings...** to choose an HTTP or HTTPS home page and whether startup restores the previous session or opens the home page. New tabs use the configured home page. Settings are stored separately in `%LOCALAPPDATA%/BrowserCtrl/settings.ini`; changing the startup option affects the next launch.
+Open **Menu → Tools → Settings...** to choose an HTTP or HTTPS home page and whether startup restores the previous session or opens the home page. The settings center has General, On startup, and About sections with a persistent sidebar and card-style content panel. New tabs use the configured home page. Settings are stored separately in `%LOCALAPPDATA%/BrowserCtrl/settings.ini`; changing the startup option affects the next launch.
 
 ## Private browsing
 
