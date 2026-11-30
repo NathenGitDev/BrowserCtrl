@@ -249,8 +249,11 @@ def check_adblock_module_boundaries(root=ROOT):
     blocker_source = (root / "src/adblock/adblocker.cpp").read_text(encoding="utf-8")
     rules_header = (root / "src/adblock/adblock_rules.h").read_text(encoding="utf-8")
     rules_source = (root / "src/adblock/adblock_rules.cpp").read_text(encoding="utf-8")
+    store_header = (root / "src/adblock/adblock_store.h").read_text(encoding="utf-8")
+    store_source = (root / "src/adblock/adblock_store.cpp").read_text(encoding="utf-8")
     errors = []
-    for source in ("src/adblock/adblocker.cpp", "src/adblock/adblock_rules.cpp"):
+    for source in ("src/adblock/adblocker.cpp", "src/adblock/adblock_rules.cpp",
+                   "src/adblock/adblock_store.cpp"):
         if source not in cmake:
             errors.append(f"CMake does not compile ad-blocking module: {source}")
     for symbol, source in (("ShouldBlockUrl", blocker_source),
@@ -280,6 +283,16 @@ def check_adblock_module_boundaries(root=ROOT):
         errors.append("custom rule collections must be synchronized")
     if "is_navigation || is_download" not in handler_source:
         errors.append("CEF must skip all navigations and downloads before filtering")
+    if ("ConfigureRulesFile" not in blocker_header + blocker_source or
+            "SaveRules" not in blocker_source):
+        errors.append("ad blocker must load and persist custom rules")
+    if ("RuleStore" not in store_header or "MoveFileExW" not in store_source or
+            "kMaximumFileBytes" not in store_source):
+        errors.append("ad-block rule storage must be bounded and atomically replaced")
+    if "GetAdBlockRulesPath" not in (root / "src/profile/browser_store.h").read_text(encoding="utf-8"):
+        errors.append("profile store must provide the persistent ad-block rules path")
+    if "ConfigureAdBlockRules" not in handler_header + handler_source:
+        errors.append("browser handler must configure persistent ad-block rules")
     if "src/adblock" not in (root / "tools/project_layout.py").read_text(encoding="utf-8"):
         errors.append("ad-blocking files are missing from the declared project layout")
     return errors
