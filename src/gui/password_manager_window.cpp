@@ -28,6 +28,8 @@ constexpr int kDeleteId = 7109;
 constexpr int kCopyId = 7110;
 constexpr int kRevealId = 7111;
 constexpr int kGenerateId = 7112;
+constexpr int kVaultListPanelId = 7113;
+constexpr int kVaultEditorPanelId = 7114;
 
 HWND g_window = nullptr;
 HWND g_list = nullptr;
@@ -205,6 +207,16 @@ LRESULT CALLBACK PasswordWindowProc(HWND window, UINT message,
                                     WPARAM wparam, LPARAM lparam) {
   switch (message) {
     case WM_CREATE: {
+      CreateWindowExW(0, L"STATIC", L"",
+          WS_CHILD | WS_VISIBLE | SS_OWNERDRAW,
+          8, 8, 438, 430, window,
+          reinterpret_cast<HMENU>(static_cast<INT_PTR>(kVaultListPanelId)),
+          GetModuleHandleW(nullptr), nullptr);
+      CreateWindowExW(0, L"STATIC", L"",
+          WS_CHILD | WS_VISIBLE | SS_OWNERDRAW,
+          452, 8, 420, 484, window,
+          reinterpret_cast<HMENU>(static_cast<INT_PTR>(kVaultEditorPanelId)),
+          GetModuleHandleW(nullptr), nullptr);
       g_list = CreateWindowExW(WS_EX_CLIENTEDGE, WC_LISTVIEWW, nullptr,
           WS_CHILD | WS_VISIBLE | WS_TABSTOP | LVS_REPORT | LVS_SINGLESEL |
               LVS_SHOWSELALWAYS,
@@ -278,10 +290,21 @@ LRESULT CALLBACK PasswordWindowProc(HWND window, UINT message,
       RefreshList();
       return 0;
     }
+    case WM_DRAWITEM:
+      if (DrawThemedPanel(reinterpret_cast<const DRAWITEMSTRUCT*>(lparam)))
+        return TRUE;
+      break;
     case WM_SIZE: {
       const int width = LOWORD(lparam);
       const int height = HIWORD(lparam);
       const int left_width = std::max(260, width / 2 - 24);
+      HWND list_panel = GetDlgItem(window, kVaultListPanelId);
+      if (list_panel) MoveWindow(list_panel, 8, 8, left_width + 8,
+                                 std::max(180, height - 16), TRUE);
+      HWND editor_panel = GetDlgItem(window, kVaultEditorPanelId);
+      if (editor_panel) MoveWindow(editor_panel, left_width + 22, 8,
+                                   std::max(220, width - left_width - 30),
+                                   std::max(220, height - 16), TRUE);
       if (g_list) MoveWindow(g_list, 12, 12, left_width,
                              std::max(180, height - 24), TRUE);
       const int x = left_width + 30;
