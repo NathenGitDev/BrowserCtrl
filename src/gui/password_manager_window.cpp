@@ -1,4 +1,5 @@
 #include "password_manager_window.h"
+#include "ui_theme.h"
 
 #include "passwords/password_vault.h"
 #include "passwords/password_generator.h"
@@ -273,6 +274,7 @@ LRESULT CALLBACK PasswordWindowProc(HWND window, UINT message,
 
       if (!g_list || !g_title || !g_website || !g_username || !g_password ||
           !g_notes || !g_status) return -1;
+      ApplyTheme(window);
       RefreshList();
       return 0;
     }
