@@ -820,6 +820,14 @@ void ShowAdBlockWindow(HWND owner) {
 }
 
 
+bool ContainsVpnEntry(const std::vector<std::wstring>& entries,
+                      const std::wstring& name) {
+  return std::any_of(entries.begin(), entries.end(),
+                     [&name](const std::wstring& entry) {
+                       return lstrcmpiW(entry.c_str(), name.c_str()) == 0;
+                     });
+}
+
 void UpdateVpnButtons() {
   if (!g_vpn_list) return;
   const LRESULT selected = SendMessageW(g_vpn_list, LB_GETCURSEL, 0, 0);
@@ -828,9 +836,8 @@ void UpdateVpnButtons() {
   bool active = false;
   if (valid) {
     const auto connections = BrowserCtrl::Vpn::GetActiveConnections();
-    active = std::find(connections.begin(), connections.end(),
-                       g_vpn_entries[static_cast<size_t>(selected)]) !=
-             connections.end();
+    active = ContainsVpnEntry(
+        connections, g_vpn_entries[static_cast<size_t>(selected)]);
   }
   if (g_vpn_connect_button)
     EnableWindow(g_vpn_connect_button, valid && !active);
@@ -864,8 +871,7 @@ void RefreshVpnWindow() {
   int selection = 0;
   for (size_t i = 0; i < g_vpn_entries.size(); ++i) {
     const auto& name = g_vpn_entries[i];
-    const bool connected =
-        std::find(active.begin(), active.end(), name) != active.end();
+    const bool connected = ContainsVpnEntry(active, name);
     const std::wstring label =
         name + (connected ? L"  — Connected" : L"  — Disconnected");
     SendMessageW(g_vpn_list, LB_ADDSTRING, 0,
