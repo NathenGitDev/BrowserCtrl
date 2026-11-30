@@ -439,7 +439,8 @@ void RefreshExtensionsWindow() {
   int row = 0;
   for (const auto& extension : g_extension_manager->GetExtensions()) {
     SetListViewCell(g_extensions_list, row, 0, extension.name);
-    std::wstring manifest_label = L"MV" + std::to_wstring(extension.manifest_version);
+    std::wstring manifest_label = extension.manifest_version == 2
+        ? L"MV2 (legacy)" : L"MV3";
     if (extension.has_service_worker) manifest_label += L" / worker";
     SetListViewCell(g_extensions_list, row, 1, manifest_label);
     SetListViewCell(g_extensions_list, row, 2,
