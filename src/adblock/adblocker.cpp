@@ -21,18 +21,21 @@ bool AdBlocker::IsEnabled() const {
 
 void AdBlocker::SetEnabled(bool enabled) {
   enabled_.store(enabled, std::memory_order_relaxed);
+  SaveRules();
 }
 
 bool AdBlocker::ConfigureRulesFile(const std::wstring& path) {
   std::vector<std::wstring> blocked;
   std::vector<std::wstring> allowed;
-  if (!rule_store_.Load(path, blocked, allowed)) return false;
+  bool enabled = true;
+  if (!rule_store_.Load(path, blocked, allowed, enabled)) return false;
   {
     std::lock_guard<std::mutex> lock(rules_mutex_);
     rules_file_path_ = path;
     custom_blocked_domains_ = std::move(blocked);
     allowed_domains_ = std::move(allowed);
   }
+  enabled_.store(enabled, std::memory_order_relaxed);
   return true;
 }
 
@@ -46,7 +49,10 @@ void AdBlocker::SaveRules() const {
     blocked = custom_blocked_domains_;
     allowed = allowed_domains_;
   }
-  if (!path.empty()) rule_store_.Save(path, blocked, allowed);
+  if (!path.empty()) {
+    rule_store_.Save(path, blocked, allowed,
+                     enabled_.load(std::memory_order_relaxed));
+  }
 }
 
 bool AdBlocker::AddBlockedDomain(const std::wstring& domain) {
