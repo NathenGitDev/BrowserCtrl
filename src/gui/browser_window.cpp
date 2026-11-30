@@ -1251,7 +1251,7 @@ void ResizeControls(HWND window) {
   show_control(g_vpn_toolbar_button, !compact_toolbar);
 
   const int address_left = minimal_toolbar ? 52 : 170;
-  const int action_reserve = compact_toolbar ? 44 : 304;
+  const int action_reserve = compact_toolbar ? 52 : 334;
   const int address_width = std::max(100, width - address_left - action_reserve);
   if (g_menu_button) MoveWindow(g_menu_button, 8, toolbar_y, 34, 34, TRUE);
   if (g_back_button) MoveWindow(g_back_button, 48, toolbar_y, 34, 34, TRUE);
