@@ -45,6 +45,7 @@ add_executable(BrowserCtrl WIN32
   src/extensions/extension_validation.cpp
   src/engine/browser_layout.cpp
   src/engine/browser_window_config.cpp
+  src/vpn/system_vpn.cpp
 )
 
 set_target_properties(BrowserCtrl PROPERTIES OUTPUT_NAME "Northstar")
@@ -70,6 +71,7 @@ target_link_libraries(BrowserCtrl PRIVATE
   rpcrt4
   shell32
   ole32
+  rasapi32
 )
 
 if(DEFINED CEF_STANDARD_LIBS)
