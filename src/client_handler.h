@@ -78,6 +78,12 @@ class BrowserCtrlHandler final : public CefClient,
   bool ConfigureAdBlockRules(const std::wstring& path);
   void SetAdBlockEnabled(bool enabled);
   bool IsAdBlockEnabled() const;
+  bool AddBlockedDomain(const std::wstring& domain);
+  bool RemoveBlockedDomain(const std::wstring& domain);
+  bool AddAllowedDomain(const std::wstring& domain);
+  bool RemoveAllowedDomain(const std::wstring& domain);
+  std::vector<std::wstring> GetCustomBlockedDomains() const;
+  std::vector<std::wstring> GetAllowedDomains() const;
   std::uint64_t GetBlockedRequestCount() const;
 
   CefRefPtr<CefLifeSpanHandler> GetLifeSpanHandler() override;
