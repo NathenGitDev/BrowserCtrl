@@ -701,6 +701,8 @@ void RefreshTabButtons(HWND window) {
   }
 
   if (g_vertical_tabs_list && IsWindow(g_vertical_tabs_list)) {
+    const LRESULT previous_top =
+        SendMessageW(g_vertical_tabs_list, LB_GETTOPINDEX, 0, 0);
     SendMessageW(g_vertical_tabs_list, LB_RESETCONTENT, 0, 0);
     g_vertical_tab_ids.clear();
     int selected_index = -1;
@@ -715,6 +717,12 @@ void RefreshTabButtons(HWND window) {
     }
     if (selected_index >= 0)
       SendMessageW(g_vertical_tabs_list, LB_SETCURSEL, selected_index, 0);
+    if (previous_top > 0 && !g_vertical_tab_ids.empty()) {
+      const size_t top = std::min(static_cast<size_t>(previous_top),
+                                  g_vertical_tab_ids.size() - 1);
+      SendMessageW(g_vertical_tabs_list, LB_SETTOPINDEX,
+                   static_cast<WPARAM>(top), 0);
+    }
   }
 
   RECT client{};
