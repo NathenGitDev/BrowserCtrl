@@ -13,10 +13,16 @@ Northstar is a native Windows application. Win32 owns the application windows an
 - `src/adblock/adblock_store.*`: bounded local rule-file parsing and atomic persistence for custom block and allow rules plus the enabled preference.
 - `src/vpn/system_vpn.*`: browser-facing VPN profile/status/connect/disconnect facade; the main Win32 window polls reported Windows RAS state for its toolbar indicator.
 - `src/vpn/windows_vpn_provider.*`: Windows RAS profile discovery, native connection dialog, phonebook-aware active-connection matching and disconnect requests, RAS/Windows error text, and VPN settings launcher. Northstar does not operate VPN servers or implement its own tunnel protocol.
+- `src/passwords/password_vault.*`: bounded vault serialization, Windows DPAPI encryption/decryption, atomic encrypted-file replacement, and in-memory record lifecycle.
+- `src/passwords/password_generator.*`: cryptographically random password generation through the Windows CNG system RNG.
+- src/settings/browser_settings.*`: persistent home-page and startup-session preferences.
+- `src/settings/settings_validation.*`: HTTP/HTTPS home-page validation shared by settings load and save.
 - `src/adblock/adblock_rules.*`: URL host extraction and the built-in blocked-domain list.
 - `src/gui/browser_window.*`: Win32 window procedures, toolbar controls, menus, keyboard actions, and download-manager window.
 - `src/gui/address_utils.*`: address-bar scheme detection, search classification, and UTF-8 conversion shared by GUI navigation actions.
 - `src/gui/list_view_utils.*`: shared Win32 report-list column and cell helpers used by the downloads and extensions windows.
+- `src/gui/password_manager_window.*`: native password vault editor, reveal/copy controls, and password generator.
+- `src/gui/settings_window.*`: native general settings window for home-page and startup behavior.
 - `src/profile/browser_store.*`: INI-backed bookmarks, history, session, download history, and cache-directory paths.
 - `src/engine/browser_window_config.*`: shared CEF child-window geometry and Chrome runtime-style configuration.
 - `src/privacy/privacy_policy.*`: centralized identification of the in-memory private request context.
@@ -47,7 +53,7 @@ Do not use a single global close-notification flag to infer which browser caused
 
 ## Persistence
 
-`BrowserStore` writes application metadata to `%LOCALAPPDATA%/BrowserCtrl/profile.ini`. Northstar keeps this legacy-compatible directory so existing BrowserCtrl profiles remain available. Chromium cache data and the custom ad-block rules file are stored below the same application directory. The INI store is intentionally separate from CEF's cache/profile data.
+`BrowserStore` writes application metadata to `%LOCALAPPDATA%/BrowserCtrl/profile.ini`. Northstar keeps this legacy-compatible directory so existing BrowserCtrl profiles remain available. Chromium cache data, the custom ad-block rules file, DPAPI-encrypted password vault, and general settings file are stored below the same application directory. The vault is protected for the current Windows user; it has no separate master password or sync. The INI store is intentionally separate from CEF's cache/profile data.
 
 The current persistence layer is synchronous and uses Win32 profile APIs. If it grows, move it behind a storage interface and add migration/versioning before changing the on-disk format.
 
