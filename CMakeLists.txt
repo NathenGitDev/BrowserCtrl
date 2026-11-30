@@ -35,6 +35,7 @@ add_executable(BrowserCtrl WIN32
   src/client_app.cpp
   src/client_handler.cpp
   src/adblock/adblocker.cpp
+  src/adblock/adblock_store.cpp
   src/adblock/adblock_rules.cpp
   src/profile/browser_store.cpp
   src/profile/profile_paths.cpp
@@ -45,6 +46,8 @@ add_executable(BrowserCtrl WIN32
   src/engine/browser_layout.cpp
   src/engine/browser_window_config.cpp
 )
+
+set_target_properties(BrowserCtrl PROPERTIES OUTPUT_NAME "Northstar")
 
 target_compile_features(BrowserCtrl PRIVATE cxx_std_17)
 target_compile_definitions(BrowserCtrl PRIVATE
