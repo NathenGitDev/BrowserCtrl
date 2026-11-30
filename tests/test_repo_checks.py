@@ -61,6 +61,9 @@ class RepositoryCheckTests(unittest.TestCase):
     def test_adblock_module_is_connected_to_cef_requests(self):
         self.assertEqual(check_repo.check_adblock_module_boundaries(), [])
 
+    def test_windows_vpn_integration_is_wired(self):
+        self.assertEqual(check_repo.check_vpn_module_boundaries(), [])
+
 
 
 if __name__ == "__main__":
