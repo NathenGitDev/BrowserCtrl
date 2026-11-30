@@ -1590,7 +1590,7 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
           reinterpret_cast<HMENU>(static_cast<INT_PTR>(kZoomResetId)),
           GetModuleHandleW(nullptr), nullptr);
       g_zoom_in = CreateWindowExW(
-          0, L"BUTTON", L"+", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+          0, L"BUTTON", L"+", WS_CHILD | BS_PUSHBUTTON,
           0, 80, 30, 24, window,
           reinterpret_cast<HMENU>(static_cast<INT_PTR>(kZoomInId)),
           GetModuleHandleW(nullptr), nullptr);
