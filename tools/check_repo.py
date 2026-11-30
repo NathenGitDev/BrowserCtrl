@@ -146,7 +146,7 @@ def check_feature_modules(root=ROOT):
             or "SetExtensionManager" not in gui or "SetExtensionManager" not in main):
         errors.append("browser UI must expose and receive the extension manager")
     if ("chrome://extensions-support" not in gui or "kExtensionApiSupportId" not in gui
-            or "L\\"Manifest\\"" not in gui):
+            or 'L"Manifest"' not in gui):
         errors.append("extension manager must expose manifest metadata and the CEF API support diagnostics page")
     app = (root / "src/client_app.cpp").read_text(encoding="utf-8")
     handler_source = (root / "src/client_handler.cpp").read_text(encoding="utf-8")
