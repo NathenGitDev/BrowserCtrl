@@ -260,8 +260,12 @@ def check_adblock_module_boundaries(root=ROOT):
                            ("IsBlockedHost", rules_source)):
         if symbol not in blocker_header + rules_header or symbol not in source:
             errors.append(f"ad-blocking module is missing connected API: {symbol}")
-    if "GetRequestHandler" not in handler_header or "GetResourceRequestHandler" not in handler_source:
+    if ("GetRequestHandler" not in handler_header or
+            "GetResourceRequestHandler" not in handler_source):
         errors.append("CEF request handler is not connected to the ad blocker")
+    for api in ("SetAdBlockEnabled", "IsAdBlockEnabled", "GetBlockedRequestCount"):
+        if api not in handler_header or api not in handler_source:
+            errors.append(f"browser handler is missing ad-blocking control API: {api}")
     if "OnBeforeResourceLoad" not in handler_source or "RV_CANCEL" not in handler_source:
         errors.append("CEF resource requests are not canceled when a rule matches")
     if "ad_blocker_.ShouldBlockUrl" not in handler_source:
