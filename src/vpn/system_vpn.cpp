@@ -5,7 +5,11 @@
 namespace BrowserCtrl::Vpn {
 
 std::vector<VpnProfile> GetConfiguredVpnEntries() {
-  return WindowsProvider::GetConfiguredVpnEntries();
+  std::vector<VpnProfile> profiles;
+  for (const auto& profile : WindowsProvider::GetConfiguredVpnEntries()) {
+    profiles.push_back(VpnProfile{profile.name, profile.phonebook_path});
+  }
+  return profiles;
 }
 
 std::vector<std::wstring> GetActiveConnections() {
