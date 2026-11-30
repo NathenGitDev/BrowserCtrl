@@ -17,7 +17,7 @@ Northstar is an experimental native Windows browser built with **C++ and Chromiu
 - Private tabs with isolated in-memory CEF request contexts
 - Unpacked CEF extension discovery and loading
 - Built-in network-level ad and tracker request blocking with persistent custom rules and preferences
-- Windows VPN status integration for existing system-managed VPN connections
+- Windows VPN profile discovery, connect, and disconnect through Windows RAS
 
 ## Private browsing
 
