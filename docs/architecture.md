@@ -12,7 +12,7 @@ Northstar is a native Windows application. Win32 owns the application windows an
 - `src/adblock/adblocker.*`: enabled state, request filtering decisions, custom rule management, and blocked-request statistics.
 - `src/adblock/adblock_store.*`: bounded local rule-file parsing and atomic persistence for custom block and allow rules plus the enabled preference.
 - `src/vpn/system_vpn.*`: browser-facing VPN profile/status/connect/disconnect facade; the main Win32 window polls reported Windows RAS state for its toolbar indicator.
-- `src/vpn/windows_vpn_provider.*`: Windows RAS profile discovery, native connection dialog, disconnect requests, and VPN settings launcher. Northstar does not operate VPN servers or implement its own tunnel protocol.
+- `src/vpn/windows_vpn_provider.*`: Windows RAS profile discovery, native connection dialog, phonebook-aware active-connection matching and disconnect requests, RAS/Windows error text, and VPN settings launcher. Northstar does not operate VPN servers or implement its own tunnel protocol.
 - `src/adblock/adblock_rules.*`: URL host extraction and the built-in blocked-domain list.
 - `src/gui/browser_window.*`: Win32 window procedures, toolbar controls, menus, keyboard actions, and download-manager window.
 - `src/gui/address_utils.*`: address-bar scheme detection, search classification, and UTF-8 conversion shared by GUI navigation actions.
