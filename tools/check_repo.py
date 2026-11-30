@@ -126,8 +126,9 @@ def check_feature_modules(root=ROOT):
     errors = []
     if "CreateContext(settings" not in privacy or "cache_path" not in privacy:
         errors.append("private browsing must create an in-memory CEF request context")
-    if "manifest.json" not in extensions or "GetLoadExtensionArgument" not in extensions:
-        errors.append("extension manager must discover unpacked extensions")
+    validation = (root / "src/extensions/extension_validation.cpp").read_text(encoding="utf-8")
+    if "HasManifest" not in extensions or "manifest.json" not in validation or "GetLoadExtensionArgument" not in extensions:
+        errors.append("extension manager must use manifest validation and discover unpacked extensions")
     for required in ("InstallFromDirectory", "SetEnabled", "Remove",
                      ".browserctrl-disabled", "RemovedExtensions"):
         if required not in extensions:
