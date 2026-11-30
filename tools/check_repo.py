@@ -270,6 +270,16 @@ def check_adblock_module_boundaries(root=ROOT):
         errors.append("CEF resource requests are not canceled when a rule matches")
     if "ad_blocker_.ShouldBlockUrl" not in handler_source:
         errors.append("browser request callback does not delegate to the ad-blocking module")
+    for api in ("AddBlockedDomain", "RemoveBlockedDomain", "AddAllowedDomain",
+                "RemoveAllowedDomain", "GetCustomBlockedDomains", "GetAllowedDomains"):
+        if api not in blocker_header or api not in blocker_source:
+            errors.append(f"ad blocker is missing custom rule API: {api}")
+    if "Rules::HostMatchesDomain" not in blocker_source:
+        errors.append("custom rules must use boundary-safe host matching")
+    if "std::lock_guard<std::mutex>" not in blocker_source:
+        errors.append("custom rule collections must be synchronized")
+    if "is_navigation || is_download" not in handler_source:
+        errors.append("CEF must skip all navigations and downloads before filtering")
     if "src/adblock" not in (root / "tools/project_layout.py").read_text(encoding="utf-8"):
         errors.append("ad-blocking files are missing from the declared project layout")
     return errors
