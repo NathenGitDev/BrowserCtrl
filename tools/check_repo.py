@@ -133,6 +133,11 @@ def check_feature_modules(root=ROOT):
     validation = (root / "src/extensions/extension_validation.cpp").read_text(encoding="utf-8")
     if "HasManifest" not in extensions or "manifest.json" not in validation or "GetLoadExtensionArgument" not in extensions:
         errors.append("extension manager must use manifest validation and discover unpacked extensions")
+    if ("CefParseJSON" not in validation or "kMaximumManifestBytes" not in validation or
+            "manifest_version" not in validation or "ReadManifestInfo" not in validation):
+        errors.append("extension manifests must be parsed as bounded JSON with explicit MV2/MV3 validation")
+    if "manifest_version" not in extensions or "has_service_worker" not in extensions:
+        errors.append("extension manager must expose manifest version and MV3 service-worker metadata")
     for required in ("InstallFromDirectory", "SetEnabled", "Remove",
                      ".browserctrl-disabled", "RemovedExtensions"):
         if required not in extensions:
@@ -140,6 +145,9 @@ def check_feature_modules(root=ROOT):
     if ("ShowExtensionsWindow" not in gui or "kExtensionsButtonId" not in gui
             or "SetExtensionManager" not in gui or "SetExtensionManager" not in main):
         errors.append("browser UI must expose and receive the extension manager")
+    if ("chrome://extensions-support" not in gui or "kExtensionApiSupportId" not in gui
+            or "L\\"Manifest\\"" not in gui):
+        errors.append("extension manager must expose manifest metadata and the CEF API support diagnostics page")
     app = (root / "src/client_app.cpp").read_text(encoding="utf-8")
     handler_source = (root / "src/client_handler.cpp").read_text(encoding="utf-8")
     if "AppendSwitchWithValue" not in app or "load-extension" not in app:
