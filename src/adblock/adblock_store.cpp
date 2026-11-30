@@ -23,9 +23,11 @@ void AddUnique(std::vector<std::wstring>& domains, const std::wstring& domain) {
 
 bool RuleStore::Load(const std::wstring& path,
                      std::vector<std::wstring>& blocked,
-                     std::vector<std::wstring>& allowed) const {
+                     std::vector<std::wstring>& allowed,
+                     bool& enabled) const {
   blocked.clear();
   allowed.clear();
+  enabled = true;
   if (path.empty()) return false;
 
   HANDLE file = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ,
@@ -59,6 +61,11 @@ bool RuleStore::Load(const std::wstring& path,
     if (separator == std::string::npos) continue;
     const std::string kind = line.substr(0, separator);
     const std::string value = line.substr(separator + 1);
+    if (kind == "enabled") {
+      if (value == "0") enabled = false;
+      else if (value == "1") enabled = true;
+      continue;
+    }
     if (value.empty() || value.size() > 253) continue;
     std::wstring wide(value.begin(), value.end());
     const std::wstring normalized = Rules::NormalizeDomain(wide);
@@ -71,7 +78,8 @@ bool RuleStore::Load(const std::wstring& path,
 
 bool RuleStore::Save(const std::wstring& path,
                      const std::vector<std::wstring>& blocked,
-                     const std::vector<std::wstring>& allowed) const {
+                     const std::vector<std::wstring>& allowed,
+                     bool enabled) const {
   if (path.empty() || blocked.size() > kMaximumRulesPerList ||
       allowed.size() > kMaximumRulesPerList) return false;
 
