@@ -20,6 +20,10 @@
 #include "extensions/extension_manager.h"
 #include "engine/browser_layout.h"
 #include "vpn/system_vpn.h"
+#include "password_manager_window.h"
+#include "settings_window.h"
+#include "passwords/password_vault.h"
+#include "settings/browser_settings.h"
 
 namespace BrowserCtrl::GUI {
 namespace {
@@ -68,6 +72,8 @@ constexpr int kAdBlockAddAllowId = 6304;
 constexpr int kAdBlockRemoveId = 6305;
 constexpr int kAdBlockToggleId = 6306;
 constexpr int kVpnMenuId = 1024;
+constexpr int kPasswordManagerMenuId = 1025;
+constexpr int kSettingsMenuId = 1026;
 constexpr int kVpnListId = 6401;
 constexpr int kVpnRefreshId = 6402;
 constexpr int kVpnSettingsId = 6403;
@@ -132,6 +138,8 @@ HWND g_status_bar = nullptr;
 HMENU g_history_menu = nullptr;
 HMENU g_bookmarks_menu = nullptr;
 BrowserStore* g_store = nullptr;
+BrowserCtrl::Passwords::PasswordVault* g_password_vault = nullptr;
+BrowserCtrl::Settings::BrowserSettingsStore* g_settings_store = nullptr;
 BrowserCtrl::Extensions::ExtensionManager* g_extension_manager = nullptr;
 std::vector<BrowserEntry> g_menu_entries;
 std::vector<BrowserDownloadInfo> g_visible_downloads;
@@ -1126,6 +1134,9 @@ HMENU CreateMainMenu() {
   AppendMenuW(tools, MF_STRING, kExtensionsButtonId, L"Extensions");
   AppendMenuW(tools, MF_STRING, kAdBlockMenuId, L"Ad blocking...");
   AppendMenuW(tools, MF_STRING, kVpnMenuId, L"VPN status...");
+  AppendMenuW(tools, MF_SEPARATOR, 0, nullptr);
+  AppendMenuW(tools, MF_STRING, kPasswordManagerMenuId, L"Password manager...");
+  AppendMenuW(tools, MF_STRING, kSettingsMenuId, L"Settings...");
   AppendMenuW(root, MF_POPUP, reinterpret_cast<UINT_PTR>(tools), L"Tools");
   AppendMenuW(help, MF_STRING, kAboutMenuId, L"About Northstar");
   AppendMenuW(root, MF_POPUP, reinterpret_cast<UINT_PTR>(help), L"Help");
@@ -1472,6 +1483,14 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
         ShowVpnWindow(window);
         return 0;
       }
+      if (command == kPasswordManagerMenuId) {
+        ShowPasswordManagerWindow(window, g_password_vault);
+        return 0;
+      }
+      if (command == kSettingsMenuId) {
+        ShowSettingsWindow(window, g_settings_store);
+        return 0;
+      }
       if (command == kExitMenuId) {
         SendMessageW(window, WM_CLOSE, 0, 0);
         return 0;
@@ -1490,7 +1509,9 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
       if (!g_handler) return 0;
 
       if (command == kNewTabButtonId) {
-        g_handler->CreateTab(L"about:blank");
+        const std::wstring home_page = g_settings_store
+            ? g_settings_store->Load().home_page : L"https://example.com";
+        g_handler->CreateTab(home_page);
         return 0;
       }
       if (command == kPrivateTabButtonId) {
@@ -1774,6 +1795,14 @@ void SetBrowserHandler(BrowserCtrlHandler* handler) {
 
 void SetBrowserStore(BrowserStore* store) {
   g_store = store;
+}
+
+void SetPasswordVault(BrowserCtrl::Passwords::PasswordVault* vault) {
+  g_password_vault = vault;
+}
+
+void SetSettingsStore(BrowserCtrl::Settings::BrowserSettingsStore* store) {
+  g_settings_store = store;
 }
 
 void SetExtensionManager(BrowserCtrl::Extensions::ExtensionManager* manager) {
