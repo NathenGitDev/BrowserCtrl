@@ -38,7 +38,7 @@ Extension changes are saved immediately but take effect after restarting Browser
 
 ## Ad blocking
 
-BrowserCtrl's ad blocker is enabled by default. It filters matching HTTP(S) subresource requests in CEF before they reach the network loader, using a small built-in host-domain list. It matches a listed domain and its subdomains, while leaving top-level page navigations and downloads alone. The module exposes enable/disable and blocked-request-count APIs for a future settings UI. This is an initial host-list filter, not a full EasyList-compatible engine; it does not remove cosmetic page elements, and some ads may still appear.
+BrowserCtrl's ad blocker is enabled by default. It filters matching HTTP(S) subresource requests in CEF before they reach the network loader, using a small built-in host-domain list plus runtime custom block rules. Navigations in every frame and downloads are excluded. The ad-blocking module exposes enable/disable, blocked-request statistics, custom domain block rules, and domain allowlist overrides. Allowlist entries take precedence over both built-in and custom block rules and match the exact domain plus its subdomains. Custom rules currently last only for the running browser process; a settings UI and persistent rule storage are not yet implemented. This is an initial host-list filter, not a full EasyList-compatible engine; it does not remove cosmetic page elements, and some ads may still appear.
 
 ## Keyboard shortcuts
 
