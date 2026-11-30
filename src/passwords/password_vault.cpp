@@ -217,6 +217,10 @@ std::wstring CreateIdentifier() {
 PasswordVault::PasswordVault(std::wstring file_path)
     : file_path_(std::move(file_path)) {}
 
+PasswordVault::~PasswordVault() {
+  Lock();
+}
+
 bool PasswordVault::Load(std::wstring* error) {
   Lock();
   if (file_path_.empty()) {
@@ -315,6 +319,8 @@ bool PasswordVault::Update(const PasswordEntry& entry) {
     SecureZeroMemory(found->password.data(), found->password.size() * sizeof(wchar_t));
   if (!found->notes.empty())
     SecureZeroMemory(found->notes.data(), found->notes.size() * sizeof(wchar_t));
+  if (!found->username.empty())
+    SecureZeroMemory(found->username.data(), found->username.size() * sizeof(wchar_t));
   *found = entry;
   return true;
 }
