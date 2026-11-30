@@ -64,7 +64,8 @@ class BrowserCtrlHandler final : public CefClient,
   void ActivateTab(int identifier);
   void CloseTab(int identifier);
   void CloseAllTabs();
-  void ResizeBrowsers(int width, int height);
+  void SetVerticalTabsLayout(bool enabled, int width);
+  void ResizeBrowsers();
   CefRefPtr<CefBrowser> GetActiveBrowser() const;
   std::vector<BrowserTabInfo> GetTabs() const;
   bool IsClosing() const;
@@ -166,6 +167,8 @@ class BrowserCtrlHandler final : public CefClient,
   DownloadRecord* FindDownload(int identifier);
 
   HWND main_window_ = nullptr;
+  bool vertical_tabs_enabled_ = false;
+  int vertical_tabs_width_ = 240;
   std::vector<Tab> tabs_;
   std::vector<DownloadRecord> downloads_;
   int active_identifier_ = -1;
