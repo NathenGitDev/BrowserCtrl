@@ -718,16 +718,16 @@ HMENU CreateMainMenu() {
   HMENU help = CreatePopupMenu();
   if (!root || !file || !edit || !view || !history || !bookmarks || !tools || !help)
     return root;
-  AppendMenuW(file, MF_STRING, kNewTabButtonId, L"New tab\\tCtrl+T");
-  AppendMenuW(file, MF_STRING, kPrivateTabButtonId, L"New private tab\\tCtrl+Shift+N");
+  AppendMenuW(file, MF_STRING, kNewTabButtonId, L"New tab\tCtrl+T");
+  AppendMenuW(file, MF_STRING, kPrivateTabButtonId, L"New private tab\tCtrl+Shift+N");
   AppendMenuW(file, MF_SEPARATOR, 0, nullptr);
-  AppendMenuW(file, MF_STRING, kCloseTabButtonId, L"Close tab\\tCtrl+W");
+  AppendMenuW(file, MF_STRING, kCloseTabButtonId, L"Close tab\tCtrl+W");
   AppendMenuW(file, MF_SEPARATOR, 0, nullptr);
   AppendMenuW(file, MF_STRING, kExitMenuId, L"Exit");
-  AppendMenuW(edit, MF_STRING, kFindMenuId, L"Find in page\\tCtrl+F");
-  AppendMenuW(view, MF_STRING, kBackButtonId, L"Back\\tAlt+Left");
-  AppendMenuW(view, MF_STRING, kForwardButtonId, L"Forward\\tAlt+Right");
-  AppendMenuW(view, MF_STRING, kReloadButtonId, L"Reload\\tF5");
+  AppendMenuW(edit, MF_STRING, kFindMenuId, L"Find in page\tCtrl+F");
+  AppendMenuW(view, MF_STRING, kBackButtonId, L"Back\tAlt+Left");
+  AppendMenuW(view, MF_STRING, kForwardButtonId, L"Forward\tAlt+Right");
+  AppendMenuW(view, MF_STRING, kReloadButtonId, L"Reload\tF5");
   AppendMenuW(view, MF_SEPARATOR, 0, nullptr);
   AppendMenuW(view, MF_STRING, kZoomOutId, L"Zoom out");
   AppendMenuW(view, MF_STRING, kZoomResetId, L"Actual size");
@@ -739,7 +739,7 @@ HMENU CreateMainMenu() {
   AppendMenuW(root, MF_POPUP, reinterpret_cast<UINT_PTR>(view), L"View");
   AppendMenuW(root, MF_POPUP, reinterpret_cast<UINT_PTR>(history), L"History");
   AppendMenuW(root, MF_POPUP, reinterpret_cast<UINT_PTR>(bookmarks), L"Bookmarks");
-  AppendMenuW(tools, MF_STRING, kDownloadsButtonId, L"Downloads\\tCtrl+J");
+  AppendMenuW(tools, MF_STRING, kDownloadsButtonId, L"Downloads\tCtrl+J");
   AppendMenuW(tools, MF_STRING, kExtensionsButtonId, L"Extensions");
   AppendMenuW(root, MF_POPUP, reinterpret_cast<UINT_PTR>(tools), L"Tools");
   AppendMenuW(help, MF_STRING, kAboutMenuId, L"About BrowserCtrl");
@@ -847,14 +847,40 @@ LRESULT CALLBACK AddressBarSubclassProc(HWND window, UINT message,
                                         UINT_PTR subclass_id,
                                         DWORD_PTR reference_data) {
   if (message == WM_KEYDOWN && wparam == VK_RETURN) {
-    NavigateToAddress();
+    if (GetDlgCtrlID(window) == kAddressBarId) {
+      NavigateToAddress();
+    } else {
+      FindInPage(true, true);
+    }
     return 0;
   }
-  if (message == WM_KEYDOWN && wparam == 'L' &&
-      (GetKeyState(VK_CONTROL) & 0x8000)) {
-    SetFocus(window);
-    SendMessageW(window, EM_SETSEL, 0, -1);
-    return 0;
+
+  if (message == WM_KEYDOWN) {
+    const bool control = (GetKeyState(VK_CONTROL) & 0x8000) != 0;
+    const bool shift = (GetKeyState(VK_SHIFT) & 0x8000) != 0;
+    const bool alt = (GetKeyState(VK_MENU) & 0x8000) != 0;
+    int action = 0;
+    if (control && shift && wparam == 'N') action = 24;
+    else if (control && wparam == 'L') action = 1;
+    else if (control && wparam == 'T') action = 2;
+    else if (control && wparam == 'W') action = 3;
+    else if (control && wparam == 'R') action = 4;
+    else if (control && wparam == 'F') action = 19;
+    else if (control && wparam == VK_OEM_PLUS) action = 20;
+    else if (control && wparam == VK_OEM_MINUS) action = 21;
+    else if (control && wparam == '0') action = 22;
+    else if (control && wparam == 'J') action = 23;
+    else if (control && wparam == VK_TAB) action = shift ? 6 : 5;
+    else if (alt && wparam == VK_LEFT) action = 7;
+    else if (alt && wparam == VK_RIGHT) action = 8;
+    else if (wparam == VK_F5) action = 9;
+    else if (control && wparam >= '1' && wparam <= '9')
+      action = 10 + static_cast<int>(wparam - '1');
+
+    if (action && PostMessageW(GetParent(window), kBrowserShortcutMessage,
+                               action, 0)) {
+      return 0;
+    }
   }
   return DefSubclassProc(window, message, wparam, lparam);
 }
@@ -969,7 +995,9 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
           !g_find_bar || !g_find_previous || !g_find_next || !g_zoom_out ||
           !g_zoom_reset || !g_zoom_in || !g_status_bar) return -1;
       SetWindowSubclass(g_address_bar, AddressBarSubclassProc, 1, 0);
+      SetWindowSubclass(g_find_bar, AddressBarSubclassProc, 2, 0);
       SetMenu(window, CreateMainMenu());
+      DrawMenuBar(window);
       return 0;
     }
     case WM_SIZE:
@@ -1010,7 +1038,7 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
       }
       if (command == kAboutMenuId) {
         MessageBoxW(window,
-            L"BrowserCtrl\\nA native C++ browser powered by Chromium Embedded Framework.",
+            L"BrowserCtrl\nA native C++ browser powered by Chromium Embedded Framework.",
             L"About BrowserCtrl", MB_OK | MB_ICONINFORMATION);
         return 0;
       }
