@@ -205,6 +205,30 @@ bool BrowserCtrlHandler::IsAdBlockEnabled() const {
   return ad_blocker_.IsEnabled();
 }
 
+bool BrowserCtrlHandler::AddBlockedDomain(const std::wstring& domain) {
+  return ad_blocker_.AddBlockedDomain(domain);
+}
+
+bool BrowserCtrlHandler::RemoveBlockedDomain(const std::wstring& domain) {
+  return ad_blocker_.RemoveBlockedDomain(domain);
+}
+
+bool BrowserCtrlHandler::AddAllowedDomain(const std::wstring& domain) {
+  return ad_blocker_.AddAllowedDomain(domain);
+}
+
+bool BrowserCtrlHandler::RemoveAllowedDomain(const std::wstring& domain) {
+  return ad_blocker_.RemoveAllowedDomain(domain);
+}
+
+std::vector<std::wstring> BrowserCtrlHandler::GetCustomBlockedDomains() const {
+  return ad_blocker_.GetCustomBlockedDomains();
+}
+
+std::vector<std::wstring> BrowserCtrlHandler::GetAllowedDomains() const {
+  return ad_blocker_.GetAllowedDomains();
+}
+
 std::uint64_t BrowserCtrlHandler::GetBlockedRequestCount() const {
   return ad_blocker_.GetBlockedRequestCount();
 }
