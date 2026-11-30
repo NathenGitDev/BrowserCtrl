@@ -8,6 +8,9 @@ namespace BrowserCtrl::Extensions {
 struct ExtensionInfo {
   std::wstring name;
   std::wstring directory;
+  std::wstring version;
+  int manifest_version = 0;
+  bool has_service_worker = false;
   bool enabled = false;
 };
 
