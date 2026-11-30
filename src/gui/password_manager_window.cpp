@@ -154,6 +154,7 @@ void SaveEditor(HWND owner) {
   entry.password = ReadText(g_password);
   entry.notes = ReadText(g_notes);
   if (entry.title.empty()) {
+    WipeEntry(entry);
     MessageBoxW(owner, L"Enter a name for this password entry.",
                 L"Northstar Password Manager", MB_OK | MB_ICONINFORMATION);
     SetFocus(g_title);
@@ -341,11 +342,11 @@ LRESULT CALLBACK PasswordWindowProc(HWND window, UINT message,
               MessageBoxW(window, error.c_str(), L"Password vault save failed",
                           MB_OK | MB_ICONWARNING);
             }
-            WipeEntry(entry);
             RefreshList();
             ClearEditor();
           }
         }
+        WipeEntry(entry);
         return 0;
       }
       if (command == kCopyId) {
