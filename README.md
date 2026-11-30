@@ -6,6 +6,7 @@ Northstar is an experimental native Windows browser built with **C++ and Chromiu
 
 - Multi-tab browsing with a native tab strip, tab switching, creation, and closing
 - Native File, Edit, View, History, Bookmarks, Tools, and Help menus
+- Shared dark Fluent-inspired Win32 theme with custom tabs, rounded buttons, and card-style settings panels
 - Report-style download and extension lists with selectable rows and separate status and detail columns
 - Popup windows are redirected into managed tabs and retain the source tab's request context
 - Omnibox supports URLs, hostnames, localhost ports, and search queries
@@ -144,7 +145,8 @@ This includes the persistent Chromium cache, bookmarks, history, session, downlo
         │   ├── address_utils.h/.cpp
         │   ├── list_view_utils.h/.cpp
         │   ├── password_manager_window.h/.cpp
-        │   └── settings_window.h/.cpp
+        │   ├── settings_window.h/.cpp
+        │   └── ui_theme.h/.cpp
         ├── privacy/
         │   ├── privacy_context.h/.cpp
         │   └── privacy_policy.h/.cpp
