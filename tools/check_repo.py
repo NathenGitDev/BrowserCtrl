@@ -108,8 +108,11 @@ def check_download_privacy_guards(root=ROOT):
     errors = []
     if "record->info.is_private = record->info.is_private ||" not in source:
         errors.append("download privacy classification must remain sticky across callbacks")
-    if "GetRequestContext()" not in source or "GetCachePath().empty()" not in source:
+    policy = (root / "src/privacy/privacy_policy.cpp").read_text(encoding="utf-8")
+    if "GetRequestContext()" not in source or "IsPrivateRequestContext" not in source:
         errors.append("download privacy must be verified from the originating browser context")
+    if "GetCachePath().empty()" not in policy or "!request_context->IsGlobal()" not in policy:
+        errors.append("private request-context classification must be centralized in privacy policy")
     return errors
 
 
@@ -136,8 +139,9 @@ def check_feature_modules(root=ROOT):
     handler_source = (root / "src/client_handler.cpp").read_text(encoding="utf-8")
     if "AppendSwitchWithValue" not in app or "load-extension" not in app:
         errors.append("CEF startup must pass discovered extensions to Chromium")
-    if "CEF_RUNTIME_STYLE_CHROME" not in handler_source or "chrome_runtime" in main:
-        errors.append("extensions require Chrome-style browser windows without obsolete runtime settings")
+    window_config = (root / "src/engine/browser_window_config.cpp").read_text(encoding="utf-8")
+    if "CEF_RUNTIME_STYLE_CHROME" not in window_config or "ConfigureBrowserWindow" not in handler_source or "chrome_runtime" in main:
+        errors.append("extensions require shared Chrome-style browser-window configuration without obsolete runtime settings")
     if "GetBrowserContentBounds" not in layout or "GetBrowserContentBounds" not in handler:
         errors.append("browser creation and resizing must share engine layout bounds")
     if "is_private" not in gui or "IsPrivateTab" not in gui:
@@ -207,6 +211,32 @@ def check_gui_module_boundaries(root=ROOT):
     return errors
 
 
+
+def check_component_module_boundaries(root=ROOT):
+    cmake = (root / "CMakeLists.txt").read_text(encoding="utf-8")
+    handler = (root / "src/client_handler.cpp").read_text(encoding="utf-8")
+    profile_store = (root / "src/profile/browser_store.cpp").read_text(encoding="utf-8")
+    extension_manager = (root / "src/extensions/extension_manager.cpp").read_text(encoding="utf-8")
+    checks = (
+        ("src/engine/browser_window_config.cpp", "ConfigureBrowserWindow", handler),
+        ("src/privacy/privacy_policy.cpp", "IsPrivateRequestContext", handler),
+        ("src/profile/profile_paths.cpp", "CreateProfilePaths", profile_store),
+        ("src/extensions/extension_validation.cpp", "ContainsReparsePoint", extension_manager),
+    )
+    errors = []
+    for source, symbol, consumer in checks:
+        implementation = (root / source).read_text(encoding="utf-8")
+        if source not in cmake:
+            errors.append(f"CMake does not compile extracted component module: {source}")
+        if symbol not in implementation or symbol not in consumer:
+            errors.append(f"component module is not connected to its consumer: {symbol}")
+    if "CreateDirectoryW" in profile_store:
+        errors.append("profile directory creation should live in profile_paths.cpp")
+    if "bool ContainsReparsePoint(" in extension_manager:
+        errors.append("extension filesystem validation should live in extension_validation.cpp")
+    return errors
+
+
 def main():
     checks = (
         ("required project files", check_required_files),
@@ -218,6 +248,7 @@ def main():
         ("privacy, extensions, and engine modules", check_feature_modules),
         ("native menus, tabs, and report lists", check_native_ui),
         ("modular GUI helper boundaries", check_gui_module_boundaries),
+        ("component module boundaries", check_component_module_boundaries),
     )
     failures = []
     for label, check in checks:
