@@ -18,6 +18,8 @@ BrowserCtrl is a native Windows application. Win32 owns the application windows 
 - `src/profile/profile_paths.*`: resolution and creation of persistent profile and cache directories.
 - `src/extensions/extension_validation.*`: manifest and filesystem-safety validation for unpacked extensions.
 
+The feature-folder inventory is maintained in `tools/project_layout.py` and tested by `tests/test_project_layout.py`. See `docs/development.md` for the rules for adding and connecting new modules.
+
 ## Thread and message ownership
 
 The application currently uses CEF's single-threaded message loop integration (`multi_threaded_message_loop = false`) through `CefRunMessageLoop()`. CEF browser callbacks and the main Win32 window procedure therefore run on the browser-process UI thread.
