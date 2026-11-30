@@ -384,7 +384,7 @@ void ShowDownloadsWindow(HWND owner) {
   if (!RegisterClassExW(&window_class) &&
       GetLastError() != ERROR_CLASS_ALREADY_EXISTS) return;
   g_downloads_window = CreateWindowExW(
-      WS_EX_TOOLWINDOW, kDownloadsWindowClass, L"BrowserCtrl — Downloads",
+      WS_EX_TOOLWINDOW, kDownloadsWindowClass, L"Northstar — Downloads",
       WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT, 820, 440,
       owner, nullptr, GetModuleHandleW(nullptr), nullptr);
   if (g_downloads_window) {
@@ -584,7 +584,7 @@ void ShowExtensionsWindow(HWND owner) {
       GetLastError() != ERROR_CLASS_ALREADY_EXISTS) return;
   g_extensions_window = CreateWindowExW(
       WS_EX_TOOLWINDOW, kExtensionsWindowClass,
-      L"BrowserCtrl — Extensions", WS_OVERLAPPEDWINDOW,
+      L"Northstar — Extensions", WS_OVERLAPPEDWINDOW,
       CW_USEDEFAULT, CW_USEDEFAULT, 720, 440,
       owner, nullptr, GetModuleHandleW(nullptr), nullptr);
   if (g_extensions_window) {
@@ -678,7 +678,7 @@ HMENU CreateMainMenu() {
   AppendMenuW(tools, MF_STRING, kDownloadsButtonId, L"Downloads\tCtrl+J");
   AppendMenuW(tools, MF_STRING, kExtensionsButtonId, L"Extensions");
   AppendMenuW(root, MF_POPUP, reinterpret_cast<UINT_PTR>(tools), L"Tools");
-  AppendMenuW(help, MF_STRING, kAboutMenuId, L"About BrowserCtrl");
+  AppendMenuW(help, MF_STRING, kAboutMenuId, L"About Northstar");
   AppendMenuW(root, MF_POPUP, reinterpret_cast<UINT_PTR>(help), L"Help");
   return root;
 }
@@ -1011,7 +1011,7 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
       if (command == kAboutMenuId) {
         MessageBoxW(window,
             L"BrowserCtrl\nA native C++ browser powered by Chromium Embedded Framework.",
-            L"About BrowserCtrl", MB_OK | MB_ICONINFORMATION);
+            L"About Northstar", MB_OK | MB_ICONINFORMATION);
         return 0;
       }
       if (!g_handler) return 0;
@@ -1126,7 +1126,7 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
           g_store->AddHistory(tab_url, *title);
         if (active && active->GetIdentifier() == source_id) {
           const std::wstring caption =
-              title->empty() ? L"BrowserCtrl" : *title + L" - BrowserCtrl";
+              title->empty() ? L"Northstar" : *title + L" - Northstar";
           SetWindowTextW(window, caption.c_str());
         }
       }
@@ -1150,7 +1150,7 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
           for (const auto& tab : tabs) {
             if (tab.identifier == browser->GetIdentifier()) {
               const std::wstring caption =
-                  tab.title.empty() ? L"BrowserCtrl" : tab.title + L" - BrowserCtrl";
+                  tab.title.empty() ? L"Northstar" : tab.title + L" - Northstar";
               SetWindowTextW(window, caption.c_str());
               break;
             }
@@ -1288,7 +1288,7 @@ HWND CreateMainWindow(HINSTANCE instance) {
       GetLastError() != ERROR_CLASS_ALREADY_EXISTS) return nullptr;
 
   return CreateWindowExW(
-      0, kWindowClass, L"BrowserCtrl", WS_OVERLAPPEDWINDOW,
+      0, kWindowClass, L"Northstar", WS_OVERLAPPEDWINDOW,
       CW_USEDEFAULT, CW_USEDEFAULT, 1280, 840,
       nullptr, nullptr, instance, nullptr);
 }
