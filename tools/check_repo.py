@@ -374,6 +374,65 @@ def check_vpn_module_boundaries(root=ROOT):
     return errors
 
 
+def check_password_manager_and_settings(root=ROOT):
+    cmake = (root / "CMakeLists.txt").read_text(encoding="utf-8")
+    profile = (root / "src/profile/browser_store.cpp").read_text(encoding="utf-8")
+    vault_header = (root / "src/passwords/password_vault.h").read_text(encoding="utf-8")
+    vault = (root / "src/passwords/password_vault.cpp").read_text(encoding="utf-8")
+    generator_header = (root / "src/passwords/password_generator.h").read_text(encoding="utf-8")
+    generator = (root / "src/passwords/password_generator.cpp").read_text(encoding="utf-8")
+    settings = (root / "src/settings/browser_settings.cpp").read_text(encoding="utf-8")
+    validation = (root / "src/settings/settings_validation.cpp").read_text(encoding="utf-8")
+    main = (root / "src/main.cpp").read_text(encoding="utf-8")
+    browser = (root / "src/gui/browser_window.cpp").read_text(encoding="utf-8")
+    password_ui = (root / "src/gui/password_manager_window.cpp").read_text(encoding="utf-8")
+    settings_ui = (root / "src/gui/settings_window.cpp").read_text(encoding="utf-8")
+    errors = []
+
+    for source in ("src/passwords/password_vault.cpp",
+                   "src/passwords/password_generator.cpp",
+                   "src/settings/browser_settings.cpp",
+                   "src/settings/settings_validation.cpp",
+                   "src/gui/password_manager_window.cpp",
+                   "src/gui/settings_window.cpp"):
+        if source not in cmake:
+            errors.append(f"CMake does not compile new browser feature module: {source}")
+
+    if "CryptProtectData" not in vault or "CryptUnprotectData" not in vault:
+        errors.append("password vault must encrypt and decrypt with Windows DPAPI")
+    if "CRYPTPROTECT_UI_FORBIDDEN" not in vault or "MoveFileExW" not in vault:
+        errors.append("password vault must use silent DPAPI protection and atomic file replacement")
+    if "kMaximumEntries" not in vault or "kMaximumVaultBytes" not in vault:
+        errors.append("password vault parsing and storage must have explicit size limits")
+    if "password-vault.bin" not in profile or "settings.ini" not in profile:
+        errors.append("profile store must resolve dedicated password and settings paths")
+    if "BCryptGenRandom" not in generator or "GeneratePassword" not in generator_header:
+        errors.append("password generator must use the Windows cryptographic random number generator")
+    if "crypt32" not in cmake or "bcrypt" not in cmake:
+        errors.append("CMake must link Windows DPAPI and CNG libraries")
+    if ("ShowPasswordManagerWindow" not in browser or
+            "kPasswordManagerMenuId" not in browser or
+            "Copy password" not in password_ui or
+            "Generate" not in password_ui):
+        errors.append("native Tools menu must connect the password manager and its copy/generate actions")
+    if "No separate master password" not in password_ui:
+        errors.append("password manager must disclose that DPAPI is not a separate master-password vault")
+    if "g_vault->Lock()" not in password_ui:
+        errors.append("password manager must clear the loaded vault when its window closes")
+    if "IsValidHomePage" not in settings or "https://" not in validation or "http://" not in validation:
+        errors.append("settings must validate HTTP and HTTPS home page addresses")
+    if ("ShowSettingsWindow" not in browser or "kSettingsMenuId" not in browser or
+            "SetSettingsStore" not in main or "restore_last_session" not in main):
+        errors.append("general settings must be connected to the Tools menu and startup behavior")
+    if "home_page" not in settings_ui or "restore_last_session" not in settings_ui:
+        errors.append("general settings page must expose home page and startup controls")
+    if "GetPasswordVaultPath" not in (root / "src/profile/browser_store.h").read_text(encoding="utf-8"):
+        errors.append("profile store must expose the password vault path")
+    if "GetSettingsPath" not in (root / "src/profile/browser_store.h").read_text(encoding="utf-8"):
+        errors.append("profile store must expose the settings path")
+    return errors
+
+
 def main():
     checks = (
         ("required project files", check_required_files),
@@ -389,6 +448,7 @@ def main():
         ("component module boundaries", check_component_module_boundaries),
         ("ad-blocking request interception", check_adblock_module_boundaries),
         ("Windows VPN integration", check_vpn_module_boundaries),
+        ("password manager and general settings", check_password_manager_and_settings),
     )
     failures = []
     for label, check in checks:
