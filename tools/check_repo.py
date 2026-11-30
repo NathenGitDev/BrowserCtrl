@@ -162,6 +162,10 @@ def check_native_ui(root=ROOT):
         errors.append("browser tabs must use the native tab control rather than generated buttons")
     if "active->GetIdentifier() != static_cast<int>(lparam)" not in gui:
         errors.append("stale navigation events must not update the active tab controls")
+    if "SetWindowSubclass(g_find_bar, AddressBarSubclassProc" not in gui:
+        errors.append("keyboard shortcuts must remain available while find-in-page has focus")
+    if "PostMessageW(GetParent(window), kBrowserShortcutMessage" not in gui:
+        errors.append("native edit controls must route browser shortcuts to the main window")
     return errors
 
 
