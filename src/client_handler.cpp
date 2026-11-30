@@ -193,6 +193,10 @@ void BrowserCtrlHandler::ClearFinishedDownloads() {
   NotifyDownloadsChanged();
 }
 
+bool BrowserCtrlHandler::ConfigureAdBlockRules(const std::wstring& path) {
+  return ad_blocker_.ConfigureRulesFile(path);
+}
+
 void BrowserCtrlHandler::SetAdBlockEnabled(bool enabled) {
   ad_blocker_.SetEnabled(enabled);
 }
