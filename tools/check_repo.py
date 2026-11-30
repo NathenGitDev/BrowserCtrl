@@ -190,12 +190,14 @@ def check_gui_module_boundaries(root=ROOT):
     for name in ("HasUriScheme", "ShouldSearch", "ToUtf8"):
         if name not in address_header or name not in address_source:
             errors.append(f"address utility is missing declaration or implementation: {name}")
-        if name in gui:
+        signature = {"HasUriScheme": "bool HasUriScheme(", "ShouldSearch": "bool ShouldSearch(", "ToUtf8": "std::string ToUtf8("}[name]
+        if signature in gui:
             errors.append(f"address utility implementation still lives in browser_window.cpp: {name}")
     for name in ("AddListViewColumn", "SetListViewCell"):
         if name not in list_header or name not in list_source:
             errors.append(f"list-view utility is missing declaration or implementation: {name}")
-        if name in gui:
+        signature = {"AddListViewColumn": "void AddListViewColumn(", "SetListViewCell": "void SetListViewCell("}[name]
+        if signature in gui:
             errors.append(f"list-view helper implementation still lives in browser_window.cpp: {name}")
     for source in ("src/gui/address_utils.cpp", "src/gui/list_view_utils.cpp"):
         if source not in cmake:
