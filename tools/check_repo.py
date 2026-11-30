@@ -167,6 +167,7 @@ def check_native_ui(root=ROOT):
     errors = []
     for required in ("CreateMainMenu", "WM_INITMENUPOPUP", "kHistoryMenuBase",
                      "kBookmarkMenuBase", "WC_TABCONTROLW", "TCN_SELCHANGE",
+                     "TCS_OWNERDRAWFIXED", "DrawThemedTabItem", "ApplyTheme(window)",
                      "WC_LISTVIEWW", "LVS_REPORT", "ListView_GetNextItem",
                      "NM_DBLCLK"):
         if required not in gui:
@@ -221,6 +222,18 @@ def check_gui_module_boundaries(root=ROOT):
             errors.append(f"CMake does not compile extracted GUI module: {source}")
     if '#include "address_utils.h"' not in gui or '#include "list_view_utils.h"' not in gui:
         errors.append("browser window does not include the extracted GUI utility interfaces")
+    theme_header = (root / "src/gui/ui_theme.h").read_text(encoding="utf-8")
+    theme_source = (root / "src/gui/ui_theme.cpp").read_text(encoding="utf-8")
+    if ("src/gui/ui_theme.cpp" not in cmake or "dwmapi" not in cmake or "uxtheme" not in cmake):
+        errors.append("CMake must compile and link the shared native UI theme")
+    if ("DrawThemedTabItem" not in theme_header or "SetWindowTheme" not in theme_source or
+            "DwmSetWindowAttribute" not in theme_source):
+        errors.append("shared UI theme must provide custom tabs and Windows dark-mode styling")
+    for source in ("src/gui/browser_window.cpp", "src/gui/settings_window.cpp",
+                   "src/gui/password_manager_window.cpp"):
+        content = (root / source).read_text(encoding="utf-8")
+        if '#include "ui_theme.h"' not in content or "ApplyTheme(window)" not in content:
+            errors.append(f"native window is not connected to the shared UI theme: {source}")
     return errors
 
 
