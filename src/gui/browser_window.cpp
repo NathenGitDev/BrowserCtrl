@@ -303,6 +303,14 @@ bool GetSelectedDownload(BrowserDownloadInfo& result) {
 LRESULT CALLBACK DownloadsWindowProc(HWND window, UINT message,
                                       WPARAM wparam, LPARAM lparam) {
   switch (message) {
+    case WM_GETMINMAXINFO: {
+      auto* limits = reinterpret_cast<MINMAXINFO*>(lparam);
+      if (limits) {
+        limits->ptMinTrackSize.x = 640;
+        limits->ptMinTrackSize.y = 420;
+      }
+      return 0;
+    }
     case WM_CREATE: {
       g_downloads_list = CreateWindowExW(
           WS_EX_CLIENTEDGE, WC_LISTVIEWW, nullptr,
@@ -496,6 +504,14 @@ bool BrowseForExtensionFolder(HWND owner, std::wstring& selected_path) {
 LRESULT CALLBACK ExtensionsWindowProc(HWND window, UINT message,
                                        WPARAM wparam, LPARAM lparam) {
   switch (message) {
+    case WM_GETMINMAXINFO: {
+      auto* limits = reinterpret_cast<MINMAXINFO*>(lparam);
+      if (limits) {
+        limits->ptMinTrackSize.x = 640;
+        limits->ptMinTrackSize.y = 400;
+      }
+      return 0;
+    }
     case WM_CREATE: {
       g_extensions_list = CreateWindowExW(
           WS_EX_CLIENTEDGE, WC_LISTVIEWW, nullptr,
@@ -734,9 +750,9 @@ std::wstring ReadAdBlockDomain() {
   GetWindowTextW(g_adblock_domain_edit, buffer,
                  static_cast<int>((sizeof(buffer) / sizeof(buffer[0]))));
   std::wstring value(buffer);
-  const size_t first = value.find_first_not_of(L" \\t\\r\\n");
+  const size_t first = value.find_first_not_of(L" \t\r\n");
   if (first == std::wstring::npos) return {};
-  const size_t last = value.find_last_not_of(L" \\t\\r\\n");
+  const size_t last = value.find_last_not_of(L" \t\r\n");
   return value.substr(first, last - first + 1);
 }
 
