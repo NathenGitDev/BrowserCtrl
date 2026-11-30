@@ -22,6 +22,7 @@
 #include "vpn/system_vpn.h"
 #include "password_manager_window.h"
 #include "settings_window.h"
+#include "tabs/vertical_tabs.h"
 #include "passwords/password_vault.h"
 #include "settings/browser_settings.h"
 #include "ui_theme.h"
@@ -38,6 +39,9 @@ constexpr int kAddressBarId = 1004;
 constexpr int kGoButtonId = 1005;
 constexpr int kNewTabButtonId = 1006;
 constexpr int kMenuButtonId = 1027;
+constexpr int kToggleVerticalTabsId = 1028;
+constexpr int kVerticalTabsListId = 1029;
+constexpr int kVerticalTabsHeadingId = 1030;
 constexpr int kCloseTabButtonId = 1007;
 constexpr int kBookmarkButtonId = 1008;
 constexpr int kHistoryButtonId = 1009;
@@ -150,6 +154,12 @@ std::vector<BrowserEntry> g_menu_entries;
 std::vector<BrowserDownloadInfo> g_visible_downloads;
 std::vector<BrowserCtrl::Vpn::VpnProfile> g_vpn_entries;
 HWND g_tab_control = nullptr;
+HWND g_vertical_tabs_list = nullptr;
+HWND g_vertical_tabs_heading = nullptr;
+std::vector<int> g_vertical_tab_ids;
+bool g_vertical_tabs_enabled = false;
+int g_vertical_tabs_width = BrowserCtrl::Tabs::kDefaultVerticalTabsWidth;
+bool g_find_bar_visible = false;
 bool g_session_saved = false;
 BrowserCtrlHandler* g_handler = nullptr;
 
@@ -670,18 +680,16 @@ void ShowExtensionsWindow(HWND owner) {
 }
 
 void RefreshTabButtons(HWND window) {
-  if (!g_tab_control || !IsWindow(g_tab_control)) return;
-  TabCtrl_DeleteAllItems(g_tab_control);
-  if (g_handler) {
-    const auto tabs = g_handler->GetTabs();
-    const auto active = g_handler->GetActiveBrowser();
-    const int active_id = active ? active->GetIdentifier() : -1;
+  const auto tabs = g_handler ? g_handler->GetTabs() : std::vector<BrowserTabInfo>{};
+  const auto active = g_handler ? g_handler->GetActiveBrowser() : nullptr;
+  const int active_id = active ? active->GetIdentifier() : -1;
+
+  if (g_tab_control && IsWindow(g_tab_control)) {
+    TabCtrl_DeleteAllItems(g_tab_control);
     int active_index = -1;
     for (size_t i = 0; i < tabs.size(); ++i) {
-      std::wstring label;
-      if (tabs[i].is_private) label += L"Private · ";
-      if (tabs[i].is_loading) label += L"Loading · ";
-      label += tabs[i].title.empty() ? L"New Tab" : tabs[i].title;
+      std::wstring label = BrowserCtrl::Tabs::BuildVerticalTabLabel(
+          tabs[i].title, tabs[i].is_loading, tabs[i].is_private);
       if (label.size() > 48) label = label.substr(0, 45) + L"...";
       TCITEMW item{};
       item.mask = TCIF_TEXT;
@@ -691,14 +699,42 @@ void RefreshTabButtons(HWND window) {
     }
     if (active_index >= 0) TabCtrl_SetCurSel(g_tab_control, active_index);
   }
+
+  if (g_vertical_tabs_list && IsWindow(g_vertical_tabs_list)) {
+    SendMessageW(g_vertical_tabs_list, LB_RESETCONTENT, 0, 0);
+    g_vertical_tab_ids.clear();
+    int selected_index = -1;
+    for (const auto& tab : tabs) {
+      const std::wstring label = BrowserCtrl::Tabs::BuildVerticalTabLabel(
+          tab.title, tab.is_loading, tab.is_private);
+      const LRESULT index = SendMessageW(g_vertical_tabs_list, LB_ADDSTRING, 0,
+          reinterpret_cast<LPARAM>(label.c_str()));
+      if (index == LB_ERR || index == LB_ERRSPACE) continue;
+      g_vertical_tab_ids.push_back(tab.identifier);
+      if (tab.identifier == active_id) selected_index = static_cast<int>(index);
+    }
+    if (selected_index >= 0)
+      SendMessageW(g_vertical_tabs_list, LB_SETCURSEL, selected_index, 0);
+  }
+
   RECT client{};
   GetClientRect(window, &client);
-  MoveWindow(g_tab_control, 8, 4, std::max(120, client.right - 98), 32, TRUE);
-  if (g_close_tab_button)
-    MoveWindow(g_close_tab_button, client.right - 82, 5, 32, 30, TRUE);
-  if (g_new_tab_button) {
-    MoveWindow(g_new_tab_button, client.right - 44, 5, 36, 30, TRUE);
-    ShowWindow(g_new_tab_button, SW_SHOW);
+  if (g_vertical_tabs_enabled) {
+    const int sidebar_width = BrowserCtrl::Tabs::GetVerticalTabsSidebarWidth(
+        client.right - client.left, g_vertical_tabs_width);
+    if (g_vertical_tabs_heading)
+      MoveWindow(g_vertical_tabs_heading, 10, 10, 92, 24, TRUE);
+    if (g_close_tab_button)
+      MoveWindow(g_close_tab_button, sidebar_width - 82, 5, 32, 30, TRUE);
+    if (g_new_tab_button)
+      MoveWindow(g_new_tab_button, sidebar_width - 44, 5, 36, 30, TRUE);
+  } else {
+    if (g_tab_control)
+      MoveWindow(g_tab_control, 8, 4, std::max(120, client.right - 98), 32, TRUE);
+    if (g_close_tab_button)
+      MoveWindow(g_close_tab_button, client.right - 82, 5, 32, 30, TRUE);
+    if (g_new_tab_button)
+      MoveWindow(g_new_tab_button, client.right - 44, 5, 36, 30, TRUE);
   }
 }
 
@@ -1162,6 +1198,7 @@ HMENU CreateMainMenu() {
   AppendMenuW(view, MF_STRING, kBackButtonId, L"Back\tAlt+Left");
   AppendMenuW(view, MF_STRING, kForwardButtonId, L"Forward\tAlt+Right");
   AppendMenuW(view, MF_STRING, kReloadButtonId, L"Reload\tF5");
+  AppendMenuW(view, MF_STRING, kToggleVerticalTabsId, L"Vertical tabs\tCtrl+Shift+V");
   AppendMenuW(view, MF_SEPARATOR, 0, nullptr);
   AppendMenuW(view, MF_STRING, kZoomOutId, L"Zoom out");
   AppendMenuW(view, MF_STRING, kZoomResetId, L"Actual size");
@@ -1247,14 +1284,29 @@ void ResizeControls(HWND window) {
   RECT client{};
   GetClientRect(window, &client);
   const int width = client.right - client.left;
+  const int height = client.bottom - client.top;
+  const int sidebar_width = g_vertical_tabs_enabled
+      ? BrowserCtrl::Tabs::GetVerticalTabsSidebarWidth(width, g_vertical_tabs_width)
+      : 0;
+  const int toolbar_width = std::max(0, width - sidebar_width);
   const int toolbar_y = kTabBarHeight + 6;
-  const bool compact_toolbar = width < 940;
-  const bool minimal_toolbar = width < 590;
-  const bool compact_find = width < 420;
+  const bool compact_toolbar = toolbar_width < 940;
+  const bool minimal_toolbar = toolbar_width < 590;
+  const bool compact_find = toolbar_width < 420;
 
   auto show_control = [](HWND control, bool visible) {
     if (control) ShowWindow(control, visible ? SW_SHOW : SW_HIDE);
   };
+
+  show_control(g_tab_control, !g_vertical_tabs_enabled);
+  show_control(g_vertical_tabs_list, g_vertical_tabs_enabled);
+  show_control(g_vertical_tabs_heading, g_vertical_tabs_enabled);
+  show_control(g_close_tab_button, TRUE);
+  show_control(g_new_tab_button, TRUE);
+  if (g_vertical_tabs_enabled && g_vertical_tabs_list) {
+    MoveWindow(g_vertical_tabs_list, 8, 42, std::max(120, sidebar_width - 16),
+               std::max(80, height - 50), TRUE);
+  }
 
   show_control(g_back_button, !minimal_toolbar);
   show_control(g_forward_button, !minimal_toolbar);
@@ -1266,13 +1318,13 @@ void ResizeControls(HWND window) {
   show_control(g_downloads_button, !compact_toolbar);
   show_control(g_vpn_toolbar_button, !compact_toolbar);
 
-  const int address_left = minimal_toolbar ? 52 : 170;
+  const int address_left = sidebar_width + (minimal_toolbar ? 52 : 170);
   const int action_reserve = compact_toolbar ? 52 : 334;
   const int address_width = std::max(100, width - address_left - action_reserve);
-  if (g_menu_button) MoveWindow(g_menu_button, 8, toolbar_y, 34, 34, TRUE);
-  if (g_back_button) MoveWindow(g_back_button, 48, toolbar_y, 34, 34, TRUE);
-  if (g_forward_button) MoveWindow(g_forward_button, 86, toolbar_y, 34, 34, TRUE);
-  if (g_reload_button) MoveWindow(g_reload_button, 124, toolbar_y, 34, 34, TRUE);
+  if (g_menu_button) MoveWindow(g_menu_button, sidebar_width + 8, toolbar_y, 34, 34, TRUE);
+  if (g_back_button) MoveWindow(g_back_button, sidebar_width + 48, toolbar_y, 34, 34, TRUE);
+  if (g_forward_button) MoveWindow(g_forward_button, sidebar_width + 86, toolbar_y, 34, 34, TRUE);
+  if (g_reload_button) MoveWindow(g_reload_button, sidebar_width + 124, toolbar_y, 34, 34, TRUE);
   if (g_address_bar)
     MoveWindow(g_address_bar, address_left, toolbar_y, address_width, 34, TRUE);
 
@@ -1291,20 +1343,26 @@ void ResizeControls(HWND window) {
     if (!compact_toolbar) MoveWindow(g_go_button, width - 326, toolbar_y, 34, 34, TRUE);
     else MoveWindow(g_go_button, width - 42, toolbar_y, 34, 34, TRUE);
   }
-  if (g_close_tab_button) MoveWindow(g_close_tab_button, width - 82, 5, 32, 30, TRUE);
-  if (g_new_tab_button) MoveWindow(g_new_tab_button, width - 44, 5, 36, 30, TRUE);
-  if (g_tab_control) MoveWindow(g_tab_control, 8, 4, std::max(120, width - 98), 32, TRUE);
+  if (!g_vertical_tabs_enabled) {
+    if (g_close_tab_button) MoveWindow(g_close_tab_button, width - 82, 5, 32, 30, TRUE);
+    if (g_new_tab_button) MoveWindow(g_new_tab_button, width - 44, 5, 36, 30, TRUE);
+    if (g_tab_control) MoveWindow(g_tab_control, 8, 4, std::max(120, width - 98), 32, TRUE);
+  } else {
+    if (g_close_tab_button) MoveWindow(g_close_tab_button, sidebar_width - 82, 5, 32, 30, TRUE);
+    if (g_new_tab_button) MoveWindow(g_new_tab_button, sidebar_width - 44, 5, 36, 30, TRUE);
+  }
 
   const int find_y = kTabBarHeight + kToolbarHeight + 2;
-  show_control(g_find_previous, !compact_find);
-  show_control(g_find_next, !compact_find);
-  show_control(g_zoom_out, !compact_find);
-  show_control(g_zoom_reset, !compact_find);
-  show_control(g_zoom_in, !compact_find);
+  show_control(g_find_bar, g_find_bar_visible);
+  show_control(g_find_previous, g_find_bar_visible && !compact_find);
+  show_control(g_find_next, g_find_bar_visible && !compact_find);
+  show_control(g_zoom_out, g_find_bar_visible && !compact_find);
+  show_control(g_zoom_reset, g_find_bar_visible && !compact_find);
+  show_control(g_zoom_in, g_find_bar_visible && !compact_find);
   if (g_find_bar) {
-    const int find_width = compact_find ? std::max(80, width - 16)
-                                        : std::max(120, width - 260);
-    MoveWindow(g_find_bar, 8, find_y, find_width, 26, TRUE);
+    const int find_width = compact_find ? std::max(80, toolbar_width - 16)
+                                        : std::max(120, toolbar_width - 260);
+    MoveWindow(g_find_bar, sidebar_width + 8, find_y, find_width, 26, TRUE);
   }
   if (!compact_find) {
     if (g_find_previous) MoveWindow(g_find_previous, width - 244, find_y, 56, 26, TRUE);
@@ -1315,23 +1373,66 @@ void ResizeControls(HWND window) {
   }
 
   if (g_handler) {
-    const RECT browser_bounds = BrowserCtrl::Engine::GetBrowserContentBounds(client);
-    g_handler->ResizeBrowsers(browser_bounds.right - browser_bounds.left,
-                              browser_bounds.bottom - browser_bounds.top);
+    g_handler->SetVerticalTabsLayout(g_vertical_tabs_enabled, g_vertical_tabs_width);
+    g_handler->ResizeBrowsers();
   }
   RefreshTabButtons(window);
+}
+
+void ShowFindBar(HWND window) {
+  g_find_bar_visible = true;
+  ResizeControls(window);
+  if (g_find_bar) {
+    SetFocus(g_find_bar);
+    SendMessageW(g_find_bar, EM_SETSEL, 0, -1);
+  }
+}
+
+void HideFindBar(HWND window) {
+  g_find_bar_visible = false;
+  if (g_find_bar) SetWindowTextW(g_find_bar, L"");
+  auto browser = g_handler ? g_handler->GetActiveBrowser() : nullptr;
+  if (browser) {
+    browser->StopFinding(true);
+    browser->GetHost()->SetFocus(true);
+  }
+  ResizeControls(window);
+}
+
+void CycleKeyboardFocus() {
+  const HWND focus = GetFocus();
+  if (focus == g_tab_control || focus == g_vertical_tabs_list) {
+    auto browser = g_handler ? g_handler->GetActiveBrowser() : nullptr;
+    if (browser) browser->GetHost()->SetFocus(true);
+    return;
+  }
+  if (focus == g_address_bar || focus == g_find_bar) {
+    HWND tabs = g_vertical_tabs_enabled ? g_vertical_tabs_list : g_tab_control;
+    if (tabs && IsWindowVisible(tabs)) {
+      SetFocus(tabs);
+      return;
+    }
+  }
+  if (g_address_bar) {
+    SetFocus(g_address_bar);
+    SendMessageW(g_address_bar, EM_SETSEL, 0, -1);
+  }
 }
 
 LRESULT CALLBACK AddressBarSubclassProc(HWND window, UINT message,
                                         WPARAM wparam, LPARAM lparam,
                                         UINT_PTR subclass_id,
                                         DWORD_PTR reference_data) {
+  const int control_id = GetDlgCtrlID(window);
   if (message == WM_KEYDOWN && wparam == VK_RETURN) {
-    if (GetDlgCtrlID(window) == kAddressBarId) {
-      NavigateToAddress();
-    } else {
-      FindInPage(true, true);
-    }
+    if (control_id == kAddressBarId) NavigateToAddress();
+    else if (control_id == kFindEditId) FindInPage(true, true);
+    else return DefSubclassProc(window, message, wparam, lparam);
+    return 0;
+  }
+  if (message == WM_KEYDOWN && wparam == VK_ESCAPE &&
+      control_id == kFindEditId) {
+    PostMessageW(GetParent(window), kBrowserShortcutMessage, 27, 0);
     return 0;
   }
 
@@ -1341,7 +1442,10 @@ LRESULT CALLBACK AddressBarSubclassProc(HWND window, UINT message,
     const bool alt = (GetKeyState(VK_MENU) & 0x8000) != 0;
     int action = 0;
     if (control && shift && wparam == 'N') action = 24;
+    else if (control && shift && wparam == 'V') action = 25;
+    else if (wparam == VK_F6) action = 26;
     else if (control && wparam == 'L') action = 1;
+    else if (alt && wparam == 'D') action = 1;
     else if (control && wparam == 'T') action = 2;
     else if (control && wparam == 'W') action = 3;
     else if (control && wparam == 'R') action = 4;
@@ -1350,7 +1454,9 @@ LRESULT CALLBACK AddressBarSubclassProc(HWND window, UINT message,
     else if (control && wparam == VK_OEM_MINUS) action = 21;
     else if (control && wparam == '0') action = 22;
     else if (control && wparam == 'J') action = 23;
-    else if (control && wparam == VK_TAB) action = shift ? 6 : 5;
+    else if (control && (wparam == VK_TAB || wparam == VK_NEXT))
+      action = shift ? 6 : 5;
+    else if (control && wparam == VK_PRIOR) action = 6;
     else if (alt && wparam == VK_LEFT) action = 7;
     else if (alt && wparam == VK_RIGHT) action = 8;
     else if (wparam == VK_F5) action = 9;
@@ -1375,8 +1481,21 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
               TCS_OWNERDRAWFIXED,
           8, 3, 1170, 30, window, nullptr, GetModuleHandleW(nullptr), nullptr);
       if (g_tab_control) TabCtrl_SetItemSize(g_tab_control, 188, 30);
+      g_vertical_tabs_heading = CreateWindowExW(
+          0, L"STATIC", L"TABS", WS_CHILD | SS_LEFT,
+          10, 10, 92, 24, window,
+          reinterpret_cast<HMENU>(static_cast<INT_PTR>(kVerticalTabsHeadingId)),
+          GetModuleHandleW(nullptr), nullptr);
+      g_vertical_tabs_list = CreateWindowExW(
+          WS_EX_CLIENTEDGE, L"LISTBOX", nullptr,
+          WS_CHILD | WS_VSCROLL | LBS_NOTIFY | LBS_NOINTEGRALHEIGHT | WS_TABSTOP,
+          8, 42, 224, 600, window,
+          reinterpret_cast<HMENU>(static_cast<INT_PTR>(kVerticalTabsListId)),
+          GetModuleHandleW(nullptr), nullptr);
+      if (g_vertical_tabs_list)
+        SendMessageW(g_vertical_tabs_list, LB_SETITEMHEIGHT, 0, 40);
       g_new_tab_button = CreateWindowExW(
-          0, L"BUTTON", L"+", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+          0, L"BUTTON", L"+", WS_CHILD | BS_PUSHBUTTON,
           0, 3, 36, 28, window,
           reinterpret_cast<HMENU>(static_cast<INT_PTR>(kNewTabButtonId)),
           GetModuleHandleW(nullptr), nullptr);
@@ -1446,27 +1565,27 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
           GetModuleHandleW(nullptr), nullptr);
       g_find_bar = CreateWindowExW(
           WS_EX_CLIENTEDGE, L"EDIT", L"",
-          WS_CHILD | WS_VISIBLE | ES_LEFT | ES_AUTOHSCROLL,
+          WS_CHILD | ES_LEFT | ES_AUTOHSCROLL,
           8, 80, 500, 24, window,
           reinterpret_cast<HMENU>(static_cast<INT_PTR>(kFindEditId)),
           GetModuleHandleW(nullptr), nullptr);
       g_find_previous = CreateWindowExW(
-          0, L"BUTTON", L"Previous", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+          0, L"BUTTON", L"Previous", WS_CHILD | BS_PUSHBUTTON,
           0, 80, 56, 24, window,
           reinterpret_cast<HMENU>(static_cast<INT_PTR>(kFindPreviousId)),
           GetModuleHandleW(nullptr), nullptr);
       g_find_next = CreateWindowExW(
-          0, L"BUTTON", L"Next", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+          0, L"BUTTON", L"Next", WS_CHILD | BS_PUSHBUTTON,
           0, 80, 56, 24, window,
           reinterpret_cast<HMENU>(static_cast<INT_PTR>(kFindNextId)),
           GetModuleHandleW(nullptr), nullptr);
       g_zoom_out = CreateWindowExW(
-          0, L"BUTTON", L"-", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+          0, L"BUTTON", L"-", WS_CHILD | BS_PUSHBUTTON,
           0, 80, 34, 24, window,
           reinterpret_cast<HMENU>(static_cast<INT_PTR>(kZoomOutId)),
           GetModuleHandleW(nullptr), nullptr);
       g_zoom_reset = CreateWindowExW(
-          0, L"BUTTON", L"100%", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+          0, L"BUTTON", L"100%", WS_CHILD | BS_PUSHBUTTON,
           0, 80, 44, 24, window,
           reinterpret_cast<HMENU>(static_cast<INT_PTR>(kZoomResetId)),
           GetModuleHandleW(nullptr), nullptr);
@@ -1480,7 +1599,8 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
           792, 5, 32, 30, window,
           reinterpret_cast<HMENU>(static_cast<INT_PTR>(kCloseTabButtonId)),
           GetModuleHandleW(nullptr), nullptr);
-      if (!g_tab_control || !g_new_tab_button || !g_back_button || !g_forward_button ||
+      if (!g_tab_control || !g_vertical_tabs_heading || !g_vertical_tabs_list ||
+          !g_new_tab_button || !g_back_button || !g_forward_button ||
           !g_menu_button || !g_reload_button || !g_address_bar || !g_go_button ||
           !g_close_tab_button || !g_bookmark_button || !g_history_button ||
           !g_downloads_button || !g_private_tab_button || !g_extensions_button ||
@@ -1524,6 +1644,8 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
       }
       SetWindowSubclass(g_address_bar, AddressBarSubclassProc, 1, 0);
       SetWindowSubclass(g_find_bar, AddressBarSubclassProc, 2, 0);
+      SetWindowSubclass(g_tab_control, AddressBarSubclassProc, 3, 0);
+      SetWindowSubclass(g_vertical_tabs_list, AddressBarSubclassProc, 4, 0);
       // Menus are opened from the icon-led toolbar menu button.
       RefreshVpnToolbar();
       SetTimer(window, kVpnStatusTimerId, kVpnStatusIntervalMs, nullptr);
@@ -1562,6 +1684,22 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
     }
     case WM_COMMAND: {
       const int command = LOWORD(wparam);
+      if (command == kToggleVerticalTabsId) {
+        g_vertical_tabs_enabled = !g_vertical_tabs_enabled;
+        if (g_handler)
+          g_handler->SetVerticalTabsLayout(g_vertical_tabs_enabled, g_vertical_tabs_width);
+        ResizeControls(window);
+        HWND tabs = g_vertical_tabs_enabled ? g_vertical_tabs_list : g_tab_control;
+        if (tabs && IsWindowVisible(tabs)) SetFocus(tabs);
+        return 0;
+      }
+      if (command == kVerticalTabsListId &&
+          HIWORD(wparam) == LBN_SELCHANGE && g_handler) {
+        const LRESULT selected = SendMessageW(g_vertical_tabs_list, LB_GETCURSEL, 0, 0);
+        if (selected >= 0 && static_cast<size_t>(selected) < g_vertical_tab_ids.size())
+          g_handler->ActivateTab(g_vertical_tab_ids[static_cast<size_t>(selected)]);
+        return 0;
+      }
       if (command == kMenuButtonId) {
         HMENU menu = CreateMainMenu();
         if (menu) {
@@ -1600,8 +1738,7 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
         return 0;
       }
       if (command == kFindMenuId) {
-        SetFocus(g_find_bar);
-        SendMessageW(g_find_bar, EM_SETSEL, 0, -1);
+        ShowFindBar(window);
         return 0;
       }
       if (command == kAboutMenuId) {
@@ -1785,8 +1922,18 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
         SetFocus(g_address_bar);
         SendMessageW(g_address_bar, EM_SETSEL, 0, -1);
       } else if (action == 19) {
-        SetFocus(g_find_bar);
-        SendMessageW(g_find_bar, EM_SETSEL, 0, -1);
+        ShowFindBar(window);
+      } else if (action == 25) {
+        g_vertical_tabs_enabled = !g_vertical_tabs_enabled;
+        if (g_handler)
+          g_handler->SetVerticalTabsLayout(g_vertical_tabs_enabled, g_vertical_tabs_width);
+        ResizeControls(window);
+        HWND tabs = g_vertical_tabs_enabled ? g_vertical_tabs_list : g_tab_control;
+        if (tabs && IsWindowVisible(tabs)) SetFocus(tabs);
+      } else if (action == 26) {
+        CycleKeyboardFocus();
+      } else if (action == 27) {
+        HideFindBar(window);
       } else if (action == 20) {
         ChangeZoom(0.5);
       } else if (action == 21) {
@@ -1866,6 +2013,9 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
       if (g_toolbar_tooltip) DestroyWindow(g_toolbar_tooltip);
       g_toolbar_tooltip = nullptr;
       g_menu_button = nullptr;
+      g_vertical_tabs_list = nullptr;
+      g_vertical_tabs_heading = nullptr;
+      g_tab_control = nullptr;
       g_vpn_toolbar_button = nullptr;
       g_history_menu = nullptr;
       g_bookmarks_menu = nullptr;
