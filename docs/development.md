@@ -13,7 +13,6 @@ Current module boundaries:
 - privacy: creation of private request contexts and classification policy.
 - profile: bookmark/history/session/download persistence and profile-directory setup.
 - vpn: Windows RAS profile discovery and user-mediated connect/disconnect through Windows' standard connection dialog.
-- vpn: Windows RAS profile discovery and user-mediated connect/disconnect through Windows' standard connection dialog.
 
 ## Adding a module
 
