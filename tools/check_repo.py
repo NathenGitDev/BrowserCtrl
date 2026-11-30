@@ -190,7 +190,14 @@ def check_native_ui(root=ROOT):
         errors.append("native menu shortcut labels must use a real tab separator")
     if r'L"New tab\\tCtrl+T"' in gui:
         errors.append("native menu labels must not display literal backslash-t text")
-    for breakpoint in ("width < 940", "width < 600", "width < 420"):
+    for required in ("kMenuButtonId", "TrackPopupMenu(menu", "TOOLTIPS_CLASSW",
+                     "TTM_ADDTOOLW", "L\"‹\"", "L\"›\"", "L\"↻\"",
+                     "L\"☆\"", "L\"◷\"", "L\"↓\"", "L\"▦\""):
+        if required not in gui:
+            errors.append(f"icon-led browser toolbar is missing: {required}")
+    if "SetMenu(window" in gui:
+        errors.append("browser chrome should use the compact toolbar menu instead of a legacy menu bar")
+    for breakpoint in ("width < 940", "width < 590", "width < 420"):
         if breakpoint not in gui:
             errors.append(f"native browser controls are missing responsive breakpoint: {breakpoint}")
     return errors
@@ -453,6 +460,11 @@ def check_password_manager_and_settings(root=ROOT):
         errors.append("general settings must be connected to the Tools menu and startup behavior")
     if "home_page" not in settings_ui or "restore_last_session" not in settings_ui:
         errors.append("general settings page must expose home page and startup controls")
+    for required in ("kGeneralNavId", "kStartupNavId", "kAboutNavId",
+                     "SetPage(SettingsPage::General)", "DrawThemedPanel",
+                     "Save changes", "Settings are stored locally"):
+        if required not in settings_ui:
+            errors.append(f"polished settings center is missing: {required}")
     if "GetPasswordVaultPath" not in (root / "src/profile/browser_store.h").read_text(encoding="utf-8"):
         errors.append("profile store must expose the password vault path")
     if "GetSettingsPath" not in (root / "src/profile/browser_store.h").read_text(encoding="utf-8"):
