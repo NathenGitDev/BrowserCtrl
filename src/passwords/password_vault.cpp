@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <cstring>
+#include <iterator>
 #include <limits>
 #include <string>
 #include <utility>
@@ -263,7 +264,8 @@ bool PasswordVault::Save(std::wstring* error) {
     return false;
   }
   SecureZeroMemory(plaintext.data(), plaintext.size());
-  const bool saved = WriteFileAtomically(file_path_, encrypted);
+  const bool saved = encrypted.size() <= kMaximumVaultBytes &&
+                     WriteFileAtomically(file_path_, encrypted);
   if (!encrypted.empty()) SecureZeroMemory(encrypted.data(), encrypted.size());
   if (!saved) SetError(error, L"The encrypted password vault could not be saved.");
   return saved;
@@ -274,6 +276,12 @@ void PasswordVault::Lock() {
     if (!entry.password.empty())
       SecureZeroMemory(entry.password.data(),
                        entry.password.size() * sizeof(wchar_t));
+    if (!entry.notes.empty())
+      SecureZeroMemory(entry.notes.data(),
+                       entry.notes.size() * sizeof(wchar_t));
+    if (!entry.username.empty())
+      SecureZeroMemory(entry.username.data(),
+                       entry.username.size() * sizeof(wchar_t));
   }
   entries_.clear();
   loaded_ = false;
