@@ -12,7 +12,38 @@ std::wstring Lowercase(std::wstring value) {
   return value;
 }
 
+bool IsAsciiAlphaNumeric(wchar_t ch) {
+  return (ch >= L'a' && ch <= L'z') || (ch >= L'0' && ch <= L'9');
+}
+
 }  // namespace
+
+std::wstring NormalizeDomain(const std::wstring& domain) {
+  std::wstring normalized = Lowercase(domain);
+  while (!normalized.empty() && normalized.back() == L'.')
+    normalized.pop_back();
+  if (normalized.empty() || normalized.size() > 253) return {};
+
+  size_t label_start = 0;
+  while (label_start < normalized.size()) {
+    const size_t dot = normalized.find(L'.', label_start);
+    const size_t label_end =
+        dot == std::wstring::npos ? normalized.size() : dot;
+    const size_t label_size = label_end - label_start;
+    if (label_size == 0 || label_size > 63 ||
+        normalized[label_start] == L'-' ||
+        normalized[label_end - 1] == L'-') {
+      return {};
+    }
+    for (size_t i = label_start; i < label_end; ++i) {
+      if (!IsAsciiAlphaNumeric(normalized[i]) && normalized[i] != L'-')
+        return {};
+    }
+    if (dot == std::wstring::npos) break;
+    label_start = dot + 1;
+  }
+  return normalized;
+}
 
 std::wstring ExtractHost(const std::wstring& url) {
   const size_t scheme_end = url.find(L"://");
@@ -33,11 +64,29 @@ std::wstring ExtractHost(const std::wstring& url) {
   if (authority.empty() || authority.front() == L'[') return {};
 
   const size_t port = authority.find(L':');
-  if (port != std::wstring::npos) authority.resize(port);
+  if (port != std::wstring::npos) {
+    const std::wstring port_text = authority.substr(port + 1);
+    if (port_text.empty() ||
+        !std::all_of(port_text.begin(), port_text.end(),
+                     [](wchar_t ch) { return ch >= L'0' && ch <= L'9'; })) {
+      return {};
+    }
+    authority.resize(port);
+  }
 
-  while (!authority.empty() && authority.back() == L'.')
-    authority.pop_back();
-  return Lowercase(authority);
+  return NormalizeDomain(authority);
+}
+
+bool HostMatchesDomain(const std::wstring& host, const std::wstring& domain) {
+  const std::wstring normalized_host = NormalizeDomain(host);
+  const std::wstring normalized_domain = NormalizeDomain(domain);
+  if (normalized_host.empty() || normalized_domain.empty()) return false;
+  if (normalized_host == normalized_domain) return true;
+  return normalized_host.size() > normalized_domain.size() &&
+         normalized_host.compare(normalized_host.size() - normalized_domain.size(),
+                                 normalized_domain.size(),
+                                 normalized_domain) == 0 &&
+         normalized_host[normalized_host.size() - normalized_domain.size() - 1] == L'.';
 }
 
 const std::vector<std::wstring>& DefaultBlockedDomains() {
@@ -61,16 +110,8 @@ const std::vector<std::wstring>& DefaultBlockedDomains() {
 }
 
 bool IsBlockedHost(const std::wstring& host) {
-  if (host.empty()) return false;
-  const std::wstring normalized = Lowercase(host);
   for (const auto& domain : DefaultBlockedDomains()) {
-    if (normalized == domain) return true;
-    if (normalized.size() > domain.size() &&
-        normalized.compare(normalized.size() - domain.size(),
-                           domain.size(), domain) == 0 &&
-        normalized[normalized.size() - domain.size() - 1] == L'.') {
-      return true;
-    }
+    if (HostMatchesDomain(host, domain)) return true;
   }
   return false;
 }
