@@ -472,6 +472,15 @@ def check_password_manager_and_settings(root=ROOT):
         errors.append("settings center must enforce a minimum size that keeps its sidebar and content panel usable")
     if "No separate master password" not in password_ui:
         errors.append("password manager must disclose that DPAPI is not a separate master-password vault")
+    if ("void MaskPassword()" not in password_ui or
+            "EM_SETPASSWORDCHAR" not in password_ui):
+        errors.append("password manager must provide a reusable password-masking operation")
+    for signature in ("void ClearEditor()", "void LoadEntryIntoEditor("):
+        start = password_ui.find(signature)
+        end = password_ui.find("\n}", start)
+        section = password_ui[start:end] if start >= 0 and end >= 0 else ""
+        if "MaskPassword();" not in section:
+            errors.append(f"{signature} must re-mask the password before changing editor contents")
     if "g_vault->Lock()" not in password_ui:
         errors.append("password manager must clear the loaded vault when its window closes")
     if "IsValidHomePage" not in settings or "https://" not in validation or "http://" not in validation:
