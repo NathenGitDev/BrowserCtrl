@@ -887,6 +887,8 @@ void RefreshVpnWindow() {
   }
 
   int selection = 0;
+  int max_label_width = 0;
+  HDC list_dc = GetDC(g_vpn_list);
   for (size_t i = 0; i < g_vpn_entries.size(); ++i) {
     const auto& profile = g_vpn_entries[i];
     const bool connected = ContainsVpnEntry(active, profile);
@@ -896,6 +898,13 @@ void RefreshVpnWindow() {
         (connected ? L"  — Connected" : L"  — Disconnected");
     SendMessageW(g_vpn_list, LB_ADDSTRING, 0,
                  reinterpret_cast<LPARAM>(label.c_str()));
+    if (list_dc) {
+      SIZE label_size{};
+      if (GetTextExtentPoint32W(list_dc, label.c_str(),
+                                static_cast<int>(label.size()), &label_size)) {
+        max_label_width = std::max(max_label_width, label_size.cx + 24);
+      }
+    }
     if (has_previous_selection &&
         lstrcmpiW(profile.name.c_str(), previous_selection.name.c_str()) == 0 &&
         lstrcmpiW(profile.phonebook_path.c_str(),
@@ -903,6 +912,8 @@ void RefreshVpnWindow() {
       selection = static_cast<int>(i);
     }
   }
+  if (list_dc) ReleaseDC(g_vpn_list, list_dc);
+  SendMessageW(g_vpn_list, LB_SETHORIZONTALEXTENT, max_label_width, 0);
   SendMessageW(g_vpn_list, LB_SETCURSEL, selection, 0);
 
   if (active.empty()) {
@@ -932,8 +943,8 @@ LRESULT CALLBACK VpnWindowProc(HWND window, UINT message,
           14, 42, 520, 20, window, nullptr, GetModuleHandleW(nullptr), nullptr);
       g_vpn_list = CreateWindowExW(
           WS_EX_CLIENTEDGE, L"LISTBOX", L"",
-          WS_CHILD | WS_VISIBLE | WS_VSCROLL | LBS_NOINTEGRALHEIGHT |
-              LBS_NOTIFY,
+          WS_CHILD | WS_VISIBLE | WS_VSCROLL | WS_HSCROLL |
+              LBS_NOINTEGRALHEIGHT | LBS_NOTIFY,
           14, 64, 520, 142, window,
           reinterpret_cast<HMENU>(static_cast<INT_PTR>(kVpnListId)),
           GetModuleHandleW(nullptr), nullptr);
