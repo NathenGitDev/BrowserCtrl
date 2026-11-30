@@ -9,7 +9,9 @@ Current module boundaries:
 - adblock: request filtering policy, host-rule matching, and bounded local persistence, connected through CEF request handlers.
 - engine: browser child-window geometry and CEF window configuration.
 - extensions: extension discovery/management and filesystem validation.
-- gui: main window orchestration, address parsing, and reusable native list-view helpers.
+- gui: main window orchestration, address parsing, reusable native list-view helpers, password manager window, and general settings window.
+- passwords: DPAPI-protected local vault storage and CNG-backed random password generation.
+- settings: persistent home-page/startup preferences and URL validation.
 - privacy: creation of private request contexts and classification policy.
 - profile: bookmark/history/session/download persistence and profile-directory setup.
 - vpn: Windows RAS profile discovery, user-mediated connect/disconnect through Windows' standard connection dialog, active profile identity keyed by entry name plus phonebook path, Windows error-message fallback, and periodic UI status polling.
