@@ -348,7 +348,7 @@ LRESULT CALLBACK DownloadsWindowProc(HWND window, UINT message,
       int x = 8;
       for (const auto& spec : buttons) {
         CreateWindowExW(0, L"BUTTON", spec.label,
-            WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+            WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
             x, 340, spec.width, 28, window,
             reinterpret_cast<HMENU>(static_cast<INT_PTR>(spec.id)),
             GetModuleHandleW(nullptr), nullptr);
@@ -540,23 +540,23 @@ LRESULT CALLBACK ExtensionsWindowProc(HWND window, UINT message,
         AddListViewColumn(g_extensions_list, 4, L"Folder", 260);
       }
       CreateWindowExW(0, L"BUTTON", L"Install folder...",
-          WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON, 8, 320, 112, 28, window,
+          WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON, 8, 320, 112, 28, window,
           reinterpret_cast<HMENU>(static_cast<INT_PTR>(kInstallExtensionId)),
           GetModuleHandleW(nullptr), nullptr);
       CreateWindowExW(0, L"BUTTON", L"Enable / Disable",
-          WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON, 126, 320, 116, 28, window,
+          WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON, 126, 320, 116, 28, window,
           reinterpret_cast<HMENU>(static_cast<INT_PTR>(kToggleExtensionId)),
           GetModuleHandleW(nullptr), nullptr);
       CreateWindowExW(0, L"BUTTON", L"Remove",
-          WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON, 248, 320, 76, 28, window,
+          WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON, 248, 320, 76, 28, window,
           reinterpret_cast<HMENU>(static_cast<INT_PTR>(kRemoveExtensionId)),
           GetModuleHandleW(nullptr), nullptr);
       CreateWindowExW(0, L"BUTTON", L"Open folder",
-          WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON, 330, 320, 92, 28, window,
+          WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON, 330, 320, 92, 28, window,
           reinterpret_cast<HMENU>(static_cast<INT_PTR>(kOpenExtensionFolderId)),
           GetModuleHandleW(nullptr), nullptr);
       CreateWindowExW(0, L"BUTTON", L"API support",
-          WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON, 428, 320, 104, 28, window,
+          WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON, 428, 320, 104, 28, window,
           reinterpret_cast<HMENU>(static_cast<INT_PTR>(kExtensionApiSupportId)),
           GetModuleHandleW(nullptr), nullptr);
       g_extension_status = CreateWindowExW(
@@ -1036,25 +1036,25 @@ LRESULT CALLBACK VpnWindowProc(HWND window, UINT message,
           GetModuleHandleW(nullptr), nullptr);
       g_vpn_connect_button = CreateWindowExW(
           0, L"BUTTON", L"Connect",
-          WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+          WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
           14, 218, 110, 32, window,
           reinterpret_cast<HMENU>(static_cast<INT_PTR>(kVpnConnectId)),
           GetModuleHandleW(nullptr), nullptr);
       g_vpn_disconnect_button = CreateWindowExW(
           0, L"BUTTON", L"Disconnect",
-          WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+          WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
           132, 218, 126, 32, window,
           reinterpret_cast<HMENU>(static_cast<INT_PTR>(kVpnDisconnectId)),
           GetModuleHandleW(nullptr), nullptr);
       CreateWindowExW(
           0, L"BUTTON", L"Refresh",
-          WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+          WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
           266, 218, 96, 32, window,
           reinterpret_cast<HMENU>(static_cast<INT_PTR>(kVpnRefreshId)),
           GetModuleHandleW(nullptr), nullptr);
       CreateWindowExW(
           0, L"BUTTON", L"Windows settings",
-          WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+          WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
           370, 218, 164, 32, window,
           reinterpret_cast<HMENU>(static_cast<INT_PTR>(kVpnSettingsId)),
           GetModuleHandleW(nullptr), nullptr);
@@ -1495,43 +1495,43 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
       if (g_vertical_tabs_list)
         SendMessageW(g_vertical_tabs_list, LB_SETITEMHEIGHT, 0, 40);
       g_new_tab_button = CreateWindowExW(
-          0, L"BUTTON", L"+", WS_CHILD | BS_PUSHBUTTON,
+          0, L"BUTTON", L"+", WS_CHILD | WS_TABSTOP | BS_PUSHBUTTON,
           0, 3, 36, 28, window,
           reinterpret_cast<HMENU>(static_cast<INT_PTR>(kNewTabButtonId)),
           GetModuleHandleW(nullptr), nullptr);
       g_menu_button = CreateWindowExW(
-          0, L"BUTTON", L"☰", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+          0, L"BUTTON", L"☰", WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
           8, 42, 34, 34, window,
           reinterpret_cast<HMENU>(static_cast<INT_PTR>(kMenuButtonId)),
           GetModuleHandleW(nullptr), nullptr);
       g_back_button = CreateWindowExW(
-          0, L"BUTTON", L"‹", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+          0, L"BUTTON", L"‹", WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
           48, 42, 34, 34, window,
           reinterpret_cast<HMENU>(static_cast<INT_PTR>(kBackButtonId)),
           GetModuleHandleW(nullptr), nullptr);
       g_forward_button = CreateWindowExW(
-          0, L"BUTTON", L"›", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+          0, L"BUTTON", L"›", WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
           86, 42, 34, 34, window,
           reinterpret_cast<HMENU>(static_cast<INT_PTR>(kForwardButtonId)),
           GetModuleHandleW(nullptr), nullptr);
       g_reload_button = CreateWindowExW(
-          0, L"BUTTON", L"↻", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+          0, L"BUTTON", L"↻", WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
           124, 42, 34, 34, window,
           reinterpret_cast<HMENU>(static_cast<INT_PTR>(kReloadButtonId)),
           GetModuleHandleW(nullptr), nullptr);
       g_address_bar = CreateWindowExW(
           WS_EX_CLIENTEDGE, L"EDIT", L"https://example.com",
-          WS_CHILD | WS_VISIBLE | ES_LEFT | ES_AUTOHSCROLL,
+          WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_LEFT | ES_AUTOHSCROLL,
           170, 42, 500, 34, window,
           reinterpret_cast<HMENU>(static_cast<INT_PTR>(kAddressBarId)),
           GetModuleHandleW(nullptr), nullptr);
       g_go_button = CreateWindowExW(
-          0, L"BUTTON", L"→", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+          0, L"BUTTON", L"→", WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
           740, 42, 34, 34, window,
           reinterpret_cast<HMENU>(static_cast<INT_PTR>(kGoButtonId)),
           GetModuleHandleW(nullptr), nullptr);
       g_bookmark_button = CreateWindowExW(
-          0, L"BUTTON", L"☆", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+          0, L"BUTTON", L"☆", WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
           0, 42, 36, 34, window,
           reinterpret_cast<HMENU>(static_cast<INT_PTR>(kBookmarkButtonId)),
           GetModuleHandleW(nullptr), nullptr);
@@ -1539,63 +1539,63 @@ LRESULT CALLBACK WindowProc(HWND window, UINT message,
           0, L"STATIC", L"Ready", WS_CHILD | WS_VISIBLE | SS_LEFT,
           8, 0, 500, 20, window, nullptr, GetModuleHandleW(nullptr), nullptr);
       g_history_button = CreateWindowExW(
-          0, L"BUTTON", L"◷", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+          0, L"BUTTON", L"◷", WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
           0, 42, 36, 34, window,
           reinterpret_cast<HMENU>(static_cast<INT_PTR>(kHistoryButtonId)),
           GetModuleHandleW(nullptr), nullptr);
       g_downloads_button = CreateWindowExW(
-          0, L"BUTTON", L"↓", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+          0, L"BUTTON", L"↓", WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
           0, 42, 36, 34, window,
           reinterpret_cast<HMENU>(static_cast<INT_PTR>(kDownloadsButtonId)),
           GetModuleHandleW(nullptr), nullptr);
       g_extensions_button = CreateWindowExW(
-          0, L"BUTTON", L"▦", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+          0, L"BUTTON", L"▦", WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
           0, 42, 36, 34, window,
           reinterpret_cast<HMENU>(static_cast<INT_PTR>(kExtensionsButtonId)),
           GetModuleHandleW(nullptr), nullptr);
       g_vpn_toolbar_button = CreateWindowExW(
-          0, L"BUTTON", L"VPN: Off", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+          0, L"BUTTON", L"VPN: Off", WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
           0, 42, 84, 26, window,
           reinterpret_cast<HMENU>(static_cast<INT_PTR>(kVpnToolbarButtonId)),
           GetModuleHandleW(nullptr), nullptr);
       g_private_tab_button = CreateWindowExW(
-          0, L"BUTTON", L"◉", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+          0, L"BUTTON", L"◉", WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
           0, 42, 36, 34, window,
           reinterpret_cast<HMENU>(static_cast<INT_PTR>(kPrivateTabButtonId)),
           GetModuleHandleW(nullptr), nullptr);
       g_find_bar = CreateWindowExW(
           WS_EX_CLIENTEDGE, L"EDIT", L"",
-          WS_CHILD | ES_LEFT | ES_AUTOHSCROLL,
+          WS_CHILD | WS_TABSTOP | ES_LEFT | ES_AUTOHSCROLL,
           8, 80, 500, 24, window,
           reinterpret_cast<HMENU>(static_cast<INT_PTR>(kFindEditId)),
           GetModuleHandleW(nullptr), nullptr);
       g_find_previous = CreateWindowExW(
-          0, L"BUTTON", L"Previous", WS_CHILD | BS_PUSHBUTTON,
+          0, L"BUTTON", L"Previous", WS_CHILD | WS_TABSTOP | BS_PUSHBUTTON,
           0, 80, 56, 24, window,
           reinterpret_cast<HMENU>(static_cast<INT_PTR>(kFindPreviousId)),
           GetModuleHandleW(nullptr), nullptr);
       g_find_next = CreateWindowExW(
-          0, L"BUTTON", L"Next", WS_CHILD | BS_PUSHBUTTON,
+          0, L"BUTTON", L"Next", WS_CHILD | WS_TABSTOP | BS_PUSHBUTTON,
           0, 80, 56, 24, window,
           reinterpret_cast<HMENU>(static_cast<INT_PTR>(kFindNextId)),
           GetModuleHandleW(nullptr), nullptr);
       g_zoom_out = CreateWindowExW(
-          0, L"BUTTON", L"-", WS_CHILD | BS_PUSHBUTTON,
+          0, L"BUTTON", L"-", WS_CHILD | WS_TABSTOP | BS_PUSHBUTTON,
           0, 80, 34, 24, window,
           reinterpret_cast<HMENU>(static_cast<INT_PTR>(kZoomOutId)),
           GetModuleHandleW(nullptr), nullptr);
       g_zoom_reset = CreateWindowExW(
-          0, L"BUTTON", L"100%", WS_CHILD | BS_PUSHBUTTON,
+          0, L"BUTTON", L"100%", WS_CHILD | WS_TABSTOP | BS_PUSHBUTTON,
           0, 80, 44, 24, window,
           reinterpret_cast<HMENU>(static_cast<INT_PTR>(kZoomResetId)),
           GetModuleHandleW(nullptr), nullptr);
       g_zoom_in = CreateWindowExW(
-          0, L"BUTTON", L"+", WS_CHILD | BS_PUSHBUTTON,
+          0, L"BUTTON", L"+", WS_CHILD | WS_TABSTOP | BS_PUSHBUTTON,
           0, 80, 30, 24, window,
           reinterpret_cast<HMENU>(static_cast<INT_PTR>(kZoomInId)),
           GetModuleHandleW(nullptr), nullptr);
       g_close_tab_button = CreateWindowExW(
-          0, L"BUTTON", L"×", WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON,
+          0, L"BUTTON", L"×", WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
           792, 5, 32, 30, window,
           reinterpret_cast<HMENU>(static_cast<INT_PTR>(kCloseTabButtonId)),
           GetModuleHandleW(nullptr), nullptr);
