@@ -1,4 +1,5 @@
 #include "browser_store.h"
+#include "profile_paths.h"
 
 #include <windows.h>
 #include <shlobj.h>
@@ -27,18 +28,11 @@ std::wstring ReadString(const std::wstring& path, const wchar_t* section,
 }
 
 BrowserStore::BrowserStore() {
-  wchar_t local_app_data[MAX_PATH]{};
-  if (SUCCEEDED(SHGetFolderPathW(nullptr, CSIDL_LOCAL_APPDATA, nullptr,
-                                 SHGFP_TYPE_CURRENT, local_app_data))) {
-    std::wstring directory = local_app_data;
-    directory += L"\\BrowserCtrl";
-    CreateDirectoryW(directory.c_str(), nullptr);
-    profile_path_ = directory + L"\\profile.ini";
-    cache_path_ = directory + L"\\Cache";
-    CreateDirectoryW(cache_path_.c_str(), nullptr);
-  }
+  ProfilePaths paths;
+  if (!CreateProfilePaths(paths)) return;
+  profile_path_ = std::move(paths.profile_file);
+  cache_path_ = std::move(paths.cache_directory);
 }
-
 std::wstring BrowserStore::GetCachePath() const {
   return cache_path_;
 }
