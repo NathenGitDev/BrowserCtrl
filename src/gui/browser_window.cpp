@@ -855,7 +855,7 @@ LRESULT CALLBACK AddressBarSubclassProc(HWND window, UINT message,
     return 0;
   }
 
-  if (message == WM_KEYDOWN) {
+  if (message == WM_KEYDOWN || message == WM_SYSKEYDOWN) {
     const bool control = (GetKeyState(VK_CONTROL) & 0x8000) != 0;
     const bool shift = (GetKeyState(VK_SHIFT) & 0x8000) != 0;
     const bool alt = (GetKeyState(VK_MENU) & 0x8000) != 0;
