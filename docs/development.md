@@ -1,4 +1,4 @@
-# Development guide
+# Northstar development guide
 
 ## Feature module boundaries
 
@@ -6,7 +6,7 @@ BrowserCtrl keeps related implementation files together under src. A feature fol
 
 Current module boundaries:
 
-- adblock: request filtering policy and host-rule matching, connected through CEF request handlers.
+- adblock: request filtering policy, host-rule matching, and bounded local persistence, connected through CEF request handlers.
 - engine: browser child-window geometry and CEF window configuration.
 - extensions: extension discovery/management and filesystem validation.
 - gui: main window orchestration, address parsing, and reusable native list-view helpers.
@@ -17,7 +17,7 @@ Current module boundaries:
 
 1. Put the new header and implementation beside the feature they belong to.
 2. Keep platform or CEF details inside the module that owns them.
-3. Add every new .cpp file to the BrowserCtrl source list in CMakeLists.txt.
+3. Add every new .cpp file to the browser executable source list in CMakeLists.txt.
 4. Update the relevant caller to include the module header; avoid duplicate implementations.
 5. Update README.md and docs/architecture.md when the public project layout changes.
 6. Add or update repository checks when a module boundary is important to preserve.
