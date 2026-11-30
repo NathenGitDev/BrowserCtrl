@@ -12,8 +12,13 @@ std::vector<VpnProfile> GetConfiguredVpnEntries() {
   return profiles;
 }
 
-std::vector<std::wstring> GetActiveConnections() {
-  return WindowsProvider::GetActiveConnections();
+std::vector<VpnConnection> GetActiveConnections() {
+  std::vector<VpnConnection> connections;
+  for (const auto& connection : WindowsProvider::GetActiveConnections()) {
+    connections.push_back(
+        VpnConnection{connection.name, connection.phonebook_path});
+  }
+  return connections;
 }
 
 bool ConnectEntry(const VpnProfile& profile, HWND owner,
@@ -23,8 +28,10 @@ bool ConnectEntry(const VpnProfile& profile, HWND owner,
       owner, error_code);
 }
 
-bool DisconnectEntry(const std::wstring& entry_name, DWORD* error_code) {
-  return WindowsProvider::DisconnectEntry(entry_name, error_code);
+bool DisconnectEntry(const VpnProfile& profile, DWORD* error_code) {
+  return WindowsProvider::DisconnectEntry(
+      WindowsProvider::VpnProfile{profile.name, profile.phonebook_path},
+      error_code);
 }
 
 std::wstring GetErrorText(DWORD error_code) {
