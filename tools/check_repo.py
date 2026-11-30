@@ -248,6 +248,13 @@ def check_vertical_tabs_and_keyboard(root=ROOT):
             "ResizeBrowsers()" not in handler or
             "vertical_tabs_width_" not in handler):
         errors.append("browser handler must apply vertical tab geometry to existing and newly created tabs")
+    if ("std::clamp" not in tabs_source or "client_width / 3" not in tabs_source):
+        errors.append("vertical tab rail width must adapt to narrow browser windows")
+    if ("LB_GETTOPINDEX" not in gui or "LB_SETTOPINDEX" not in gui):
+        errors.append("vertical tab list refresh must preserve the user scroll position")
+    if ("WS_TABSTOP | BS_PUSHBUTTON" not in gui or
+            "WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_LEFT" not in gui):
+        errors.append("browser toolbar actions and address entry must be reachable with Tab navigation")
     for required in ("kVerticalTabsListId", "g_vertical_tabs_list",
                      "BuildVerticalTabLabel", "LB_ADDSTRING", "LB_SETCURSEL",
                      "kToggleVerticalTabsId", "Ctrl+Shift+V",
