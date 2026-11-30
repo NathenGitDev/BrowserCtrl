@@ -61,6 +61,7 @@ constexpr int kInstallExtensionId = 6202;
 constexpr int kToggleExtensionId = 6203;
 constexpr int kRemoveExtensionId = 6204;
 constexpr int kOpenExtensionFolderId = 6205;
+constexpr int kExtensionApiSupportId = 6206;
 constexpr int kExitMenuId = 1020;
 constexpr int kFindMenuId = 1021;
 constexpr int kAboutMenuId = 1022;
@@ -438,14 +439,18 @@ void RefreshExtensionsWindow() {
   int row = 0;
   for (const auto& extension : g_extension_manager->GetExtensions()) {
     SetListViewCell(g_extensions_list, row, 0, extension.name);
-    SetListViewCell(g_extensions_list, row, 1,
+    std::wstring manifest_label = L"MV" + std::to_wstring(extension.manifest_version);
+    if (extension.has_service_worker) manifest_label += L" / worker";
+    SetListViewCell(g_extensions_list, row, 1, manifest_label);
+    SetListViewCell(g_extensions_list, row, 2,
         extension.enabled ? L"Enabled (restart to apply)" : L"Disabled (restart to apply)");
-    SetListViewCell(g_extensions_list, row, 2, extension.directory);
+    SetListViewCell(g_extensions_list, row, 3, extension.version);
+    SetListViewCell(g_extensions_list, row, 4, extension.directory);
     ++row;
   }
   if (g_extension_status) {
     SetWindowTextW(g_extension_status,
-        L"Changes are saved now. Restart BrowserCtrl to apply them.");
+        L"Restart to apply changes. API availability depends on this CEF build.");
   }
 
 }
@@ -496,9 +501,11 @@ LRESULT CALLBACK ExtensionsWindowProc(HWND window, UINT message,
       if (g_extensions_list) {
         ListView_SetExtendedListViewStyle(g_extensions_list,
             LVS_EX_FULLROWSELECT | LVS_EX_DOUBLEBUFFER | LVS_EX_LABELTIP);
-        AddListViewColumn(g_extensions_list, 0, L"Extension", 180);
-        AddListViewColumn(g_extensions_list, 1, L"State", 180);
-        AddListViewColumn(g_extensions_list, 2, L"Folder", 300);
+        AddListViewColumn(g_extensions_list, 0, L"Extension", 150);
+        AddListViewColumn(g_extensions_list, 1, L"Manifest", 110);
+        AddListViewColumn(g_extensions_list, 2, L"State", 160);
+        AddListViewColumn(g_extensions_list, 3, L"Version", 90);
+        AddListViewColumn(g_extensions_list, 4, L"Folder", 260);
       }
       CreateWindowExW(0, L"BUTTON", L"Install folder...",
           WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON, 8, 320, 112, 28, window,
@@ -515,6 +522,10 @@ LRESULT CALLBACK ExtensionsWindowProc(HWND window, UINT message,
       CreateWindowExW(0, L"BUTTON", L"Open folder",
           WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON, 330, 320, 92, 28, window,
           reinterpret_cast<HMENU>(static_cast<INT_PTR>(kOpenExtensionFolderId)),
+          GetModuleHandleW(nullptr), nullptr);
+      CreateWindowExW(0, L"BUTTON", L"API support",
+          WS_CHILD | WS_VISIBLE | BS_PUSHBUTTON, 428, 320, 104, 28, window,
+          reinterpret_cast<HMENU>(static_cast<INT_PTR>(kExtensionApiSupportId)),
           GetModuleHandleW(nullptr), nullptr);
       g_extension_status = CreateWindowExW(
           0, L"STATIC", L"Changes require a restart.",
@@ -538,7 +549,8 @@ LRESULT CALLBACK ExtensionsWindowProc(HWND window, UINT message,
           {kInstallExtensionId, 8, 112},
           {kToggleExtensionId, 126, 116},
           {kRemoveExtensionId, 248, 76},
-          {kOpenExtensionFolderId, 330, 92}};
+          {kOpenExtensionFolderId, 330, 92},
+          {kExtensionApiSupportId, 428, 104}};
       for (const auto& spec : buttons) {
         HWND button = GetDlgItem(window, spec.id);
         if (button) MoveWindow(button, spec.x, y, spec.width, 28, TRUE);
@@ -549,6 +561,10 @@ LRESULT CALLBACK ExtensionsWindowProc(HWND window, UINT message,
       const int command = LOWORD(wparam);
 
       if (!g_extension_manager) return 0;
+      if (command == kExtensionApiSupportId) {
+        if (g_handler) g_handler->CreateTab(L"chrome://extensions-support");
+        return 0;
+      }
       if (command == kInstallExtensionId) {
         std::wstring source;
         if (BrowseForExtensionFolder(window, source)) {
