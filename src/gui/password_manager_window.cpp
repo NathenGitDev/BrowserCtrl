@@ -65,7 +65,21 @@ void SetStatus(const std::wstring& value) {
   if (g_status) SetWindowTextW(g_status, value.c_str());
 }
 
+void MaskPassword() {
+  g_revealed = false;
+  if (g_password) {
+    SendMessageW(g_password, EM_SETPASSWORDCHAR,
+                 static_cast<WPARAM>(L'*'), 0);
+    InvalidateRect(g_password, nullptr, TRUE);
+  }
+  if (g_window) {
+    HWND reveal = GetDlgItem(g_window, kRevealId);
+    if (reveal) SetWindowTextW(reveal, L"Show password");
+  }
+}
+
 void ClearEditor() {
+  MaskPassword();
   g_editing_id.clear();
   SetWindowTextW(g_title, L"");
   SetWindowTextW(g_website, L"");
@@ -114,6 +128,7 @@ bool GetSelectedEntry(BrowserCtrl::Passwords::PasswordEntry& entry) {
 }
 
 void LoadEntryIntoEditor(const BrowserCtrl::Passwords::PasswordEntry& entry) {
+  MaskPassword();
   g_editing_id = entry.id;
   SetWindowTextW(g_title, entry.title.c_str());
   SetWindowTextW(g_website, entry.website.c_str());
