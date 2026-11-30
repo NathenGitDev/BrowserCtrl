@@ -6,6 +6,7 @@ BrowserCtrl keeps related implementation files together under src. A feature fol
 
 Current module boundaries:
 
+- adblock: request filtering policy and host-rule matching, connected through CEF request handlers.
 - engine: browser child-window geometry and CEF window configuration.
 - extensions: extension discovery/management and filesystem validation.
 - gui: main window orchestration, address parsing, and reusable native list-view helpers.
