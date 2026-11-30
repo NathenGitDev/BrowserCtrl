@@ -808,31 +808,67 @@ void ResizeControls(HWND window) {
   RECT client{};
   GetClientRect(window, &client);
   const int width = client.right - client.left;
+  const int toolbar_y = kTabBarHeight + 8;
+  const bool compact_toolbar = width < 840;
+  const bool minimal_toolbar = width < 600;
+  const bool compact_find = width < 420;
 
-  if (g_back_button) MoveWindow(g_back_button, 8, kTabBarHeight + 8, 64, 26, TRUE);
-  if (g_forward_button) MoveWindow(g_forward_button, 76, kTabBarHeight + 8, 70, 26, TRUE);
-  if (g_reload_button) MoveWindow(g_reload_button, 150, kTabBarHeight + 8, 70, 26, TRUE);
-  const int address_left = 226;
-  if (g_address_bar) {
-    MoveWindow(g_address_bar, address_left, kTabBarHeight + 8,
-               std::max(100, width - 740), 26, TRUE);
+  auto show_control = [](HWND control, bool visible) {
+    if (control) ShowWindow(control, visible ? SW_SHOW : SW_HIDE);
+  };
+
+  show_control(g_back_button, !minimal_toolbar);
+  show_control(g_forward_button, !minimal_toolbar);
+  show_control(g_reload_button, !minimal_toolbar);
+  show_control(g_extensions_button, !compact_toolbar);
+  show_control(g_private_tab_button, !compact_toolbar);
+  show_control(g_bookmark_button, !compact_toolbar);
+  show_control(g_history_button, !compact_toolbar);
+  show_control(g_downloads_button, !compact_toolbar);
+
+  const int address_left = minimal_toolbar ? 8 : 226;
+  const int address_right_reserve = 86;
+  const int address_width = compact_toolbar
+      ? std::max(80, width - address_left - address_right_reserve)
+      : std::max(100, width - 740);
+  if (g_back_button) MoveWindow(g_back_button, 8, toolbar_y, 64, 26, TRUE);
+  if (g_forward_button) MoveWindow(g_forward_button, 76, toolbar_y, 70, 26, TRUE);
+  if (g_reload_button) MoveWindow(g_reload_button, 150, toolbar_y, 70, 26, TRUE);
+  if (g_address_bar)
+    MoveWindow(g_address_bar, address_left, toolbar_y, address_width, 26, TRUE);
+
+  if (!compact_toolbar) {
+    if (g_extensions_button) MoveWindow(g_extensions_button, width - 494, toolbar_y, 76, 26, TRUE);
+    if (g_private_tab_button) MoveWindow(g_private_tab_button, width - 410, toolbar_y, 76, 26, TRUE);
+    if (g_bookmark_button) MoveWindow(g_bookmark_button, width - 326, toolbar_y, 62, 26, TRUE);
+    if (g_history_button) MoveWindow(g_history_button, width - 260, toolbar_y, 62, 26, TRUE);
+    if (g_downloads_button) MoveWindow(g_downloads_button, width - 184, toolbar_y, 74, 26, TRUE);
   }
-  if (g_extensions_button) MoveWindow(g_extensions_button, width - 494, kTabBarHeight + 8, 76, 26, TRUE);
-  if (g_private_tab_button) MoveWindow(g_private_tab_button, width - 410, kTabBarHeight + 8, 76, 26, TRUE);
-  if (g_bookmark_button) MoveWindow(g_bookmark_button, width - 326, kTabBarHeight + 8, 62, 26, TRUE);
-  if (g_history_button) MoveWindow(g_history_button, width - 260, kTabBarHeight + 8, 62, 26, TRUE);
-  if (g_downloads_button) MoveWindow(g_downloads_button, width - 184, kTabBarHeight + 8, 74, 26, TRUE);
-  if (g_status_bar) MoveWindow(g_status_bar, 8, client.bottom - kStatusBarHeight, std::max(100, width - 16), 20, TRUE);
-  if (g_go_button) MoveWindow(g_go_button, width - 78, kTabBarHeight + 8, 36, 26, TRUE);
-  if (g_close_tab_button) MoveWindow(g_close_tab_button, width - 38, kTabBarHeight + 8, 30, 26, TRUE);
+  if (g_status_bar)
+    MoveWindow(g_status_bar, 8, client.bottom - kStatusBarHeight,
+               std::max(100, width - 16), 20, TRUE);
+  if (g_go_button) MoveWindow(g_go_button, width - 78, toolbar_y, 36, 26, TRUE);
+  if (g_close_tab_button) MoveWindow(g_close_tab_button, width - 38, toolbar_y, 30, 26, TRUE);
   if (g_new_tab_button) MoveWindow(g_new_tab_button, width - 42, 3, 36, 28, TRUE);
+
   const int find_y = kTabBarHeight + kToolbarHeight + 4;
-  if (g_find_bar) MoveWindow(g_find_bar, 8, find_y, std::max(120, width - 260), 24, TRUE);
-  if (g_find_previous) MoveWindow(g_find_previous, width - 244, find_y, 56, 24, TRUE);
-  if (g_find_next) MoveWindow(g_find_next, width - 184, find_y, 56, 24, TRUE);
-  if (g_zoom_out) MoveWindow(g_zoom_out, width - 120, find_y, 34, 24, TRUE);
-  if (g_zoom_reset) MoveWindow(g_zoom_reset, width - 82, find_y, 44, 24, TRUE);
-  if (g_zoom_in) MoveWindow(g_zoom_in, width - 34, find_y, 30, 24, TRUE);
+  show_control(g_find_previous, !compact_find);
+  show_control(g_find_next, !compact_find);
+  show_control(g_zoom_out, !compact_find);
+  show_control(g_zoom_reset, !compact_find);
+  show_control(g_zoom_in, !compact_find);
+  if (g_find_bar) {
+    const int find_width = compact_find ? std::max(80, width - 16)
+                                        : std::max(120, width - 260);
+    MoveWindow(g_find_bar, 8, find_y, find_width, 24, TRUE);
+  }
+  if (!compact_find) {
+    if (g_find_previous) MoveWindow(g_find_previous, width - 244, find_y, 56, 24, TRUE);
+    if (g_find_next) MoveWindow(g_find_next, width - 184, find_y, 56, 24, TRUE);
+    if (g_zoom_out) MoveWindow(g_zoom_out, width - 120, find_y, 34, 24, TRUE);
+    if (g_zoom_reset) MoveWindow(g_zoom_reset, width - 82, find_y, 44, 24, TRUE);
+    if (g_zoom_in) MoveWindow(g_zoom_in, width - 34, find_y, 30, 24, TRUE);
+  }
 
   if (g_handler) {
     const RECT browser_bounds = BrowserCtrl::Engine::GetBrowserContentBounds(client);
