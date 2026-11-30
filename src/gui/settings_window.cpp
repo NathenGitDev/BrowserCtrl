@@ -18,6 +18,8 @@ constexpr int kHomePageEditId = 7201;
 constexpr int kRestoreSessionId = 7202;
 constexpr int kOpenHomePageId = 7203;
 constexpr int kSaveSettingsId = 7204;
+constexpr int kHomePagePanelId = 7205;
+constexpr int kStartupPanelId = 7206;
 
 HWND g_window = nullptr;
 HWND g_home_page_edit = nullptr;
@@ -76,10 +78,12 @@ LRESULT CALLBACK SettingsWindowProc(HWND window, UINT message,
       CreateText(window,
           L"Choose how Northstar starts and which page it opens as your home page.",
           28, 58, 700, 38);
-      CreateWindowExW(0, L"BUTTON", L"Home page",
-          WS_CHILD | WS_VISIBLE | BS_GROUPBOX,
-          24, 110, 720, 118, window, nullptr,
+      CreateWindowExW(0, L"STATIC", L"",
+          WS_CHILD | WS_VISIBLE | SS_OWNERDRAW,
+          24, 110, 720, 118, window,
+          reinterpret_cast<HMENU>(static_cast<INT_PTR>(kHomePagePanelId)),
           GetModuleHandleW(nullptr), nullptr);
+      CreateText(window, L"Home page", 44, 118, 300, 24);
       CreateText(window, L"Home page address", 44, 142, 180, 22);
       g_home_page_edit = CreateWindowExW(WS_EX_CLIENTEDGE, L"EDIT", L"",
           WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_LEFT | ES_AUTOHSCROLL,
@@ -87,10 +91,12 @@ LRESULT CALLBACK SettingsWindowProc(HWND window, UINT message,
           reinterpret_cast<HMENU>(static_cast<INT_PTR>(kHomePageEditId)),
           GetModuleHandleW(nullptr), nullptr);
 
-      CreateWindowExW(0, L"BUTTON", L"On startup",
-          WS_CHILD | WS_VISIBLE | BS_GROUPBOX,
-          24, 244, 720, 142, window, nullptr,
+      CreateWindowExW(0, L"STATIC", L"",
+          WS_CHILD | WS_VISIBLE | SS_OWNERDRAW,
+          24, 244, 720, 142, window,
+          reinterpret_cast<HMENU>(static_cast<INT_PTR>(kStartupPanelId)),
           GetModuleHandleW(nullptr), nullptr);
+      CreateText(window, L"On startup", 44, 252, 300, 24);
       CreateWindowExW(0, L"BUTTON", L"Restore the tabs from my previous session",
           WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_AUTORADIOBUTTON | WS_GROUP,
           44, 278, 660, 26, window,
@@ -116,6 +122,10 @@ LRESULT CALLBACK SettingsWindowProc(HWND window, UINT message,
       LoadControls();
       return 0;
     }
+    case WM_DRAWITEM:
+      if (DrawThemedPanel(reinterpret_cast<const DRAWITEMSTRUCT*>(lparam)))
+        return TRUE;
+      break;
     case WM_SIZE: {
       const int width = LOWORD(lparam);
       const int height = HIWORD(lparam);
