@@ -6,6 +6,7 @@
 #include <shellapi.h>
 
 #include <algorithm>
+#include <utility>
 #include <vector>
 
 namespace BrowserCtrl::Vpn::WindowsProvider {
@@ -50,8 +51,7 @@ bool IsVpnEntry(const std::wstring& entry_name) {
       nullptr, entry_name.c_str(), entry, &bytes, nullptr, nullptr);
   if (result != ERROR_SUCCESS) return false;
 
-  return entry->dwVpnStrategy != VS_Default &&
-         lstrcmpiW(entry->szDeviceType, RASDT_Vpn) == 0;
+  return lstrcmpiW(entry->szDeviceType, RASDT_Vpn) == 0;
 }
 
 }  // namespace
