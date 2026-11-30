@@ -32,7 +32,7 @@ HFONT GetUiFont() {
         OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
         DEFAULT_PITCH | FF_DONTCARE, L"Segoe UI");
   }
-  return g_ui_font ? g_ui_font : static_cast<HFONT>(GetStockObject(DEFAULT_GUI_FONT));
+  return g_ui_font ? g_ui_font : reinterpret_cast<HFONT>(GetStockObject(DEFAULT_GUI_FONT));
 }
 
 void SetDarkWindowAttributes(HWND window) {
