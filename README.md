@@ -64,8 +64,10 @@ The **VPN: Off / VPN: On** toolbar indicator polls Windows' reported RAS connect
 
 | Shortcut | Action |
 |---|---|
-| Ctrl+L | Focus and select the address bar |
-| Ctrl+F | Focus find-in-page |
+| Ctrl+L / Alt+D | Focus and select the address bar |
+| Ctrl+F | Open find-in-page |
+| Escape (in find) | Close find-in-page and return to the page |
+| F6 | Cycle focus between address bar, tabs, and page |
 | Ctrl++ / Ctrl+- | Zoom in / out |
 | Ctrl+0 | Reset zoom |
 | Ctrl+J | Open downloads |
@@ -74,7 +76,9 @@ The **VPN: Off / VPN: On** toolbar indicator polls Windows' reported RAS connect
 | Ctrl+W | Close the active tab |
 | Ctrl+R / F5 | Reload |
 | Ctrl+Tab / Ctrl+Shift+Tab | Next / previous tab |
+| Ctrl+PageDown / Ctrl+PageUp | Next / previous tab |
 | Ctrl+1 ... Ctrl+9 | Select tab 1 ... 9 |
+| Ctrl+Shift+V | Toggle the vertical tab rail |
 | Alt+Left / Alt+Right | Back / forward |
 
 ## Requirements
@@ -157,6 +161,8 @@ This includes the persistent Chromium cache, bookmarks, history, session, downlo
         ├── settings/
         │   ├── browser_settings.h/.cpp
         │   └── settings_validation.h/.cpp
+        ├── tabs/
+        │   └── vertical_tabs.h/.cpp
         ├── profile/
         │   ├── browser_store.h/.cpp
         │   └── profile_paths.h/.cpp
