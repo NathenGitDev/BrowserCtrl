@@ -1,6 +1,7 @@
 #include "adblocker.h"
 
 #include <algorithm>
+#include <utility>
 
 #include "adblock_rules.h"
 
@@ -22,45 +23,87 @@ void AdBlocker::SetEnabled(bool enabled) {
   enabled_.store(enabled, std::memory_order_relaxed);
 }
 
+bool AdBlocker::ConfigureRulesFile(const std::wstring& path) {
+  std::vector<std::wstring> blocked;
+  std::vector<std::wstring> allowed;
+  if (!rule_store_.Load(path, blocked, allowed)) return false;
+  {
+    std::lock_guard<std::mutex> lock(rules_mutex_);
+    rules_file_path_ = path;
+    custom_blocked_domains_ = std::move(blocked);
+    allowed_domains_ = std::move(allowed);
+  }
+  return true;
+}
+
+void AdBlocker::SaveRules() const {
+  std::wstring path;
+  std::vector<std::wstring> blocked;
+  std::vector<std::wstring> allowed;
+  {
+    std::lock_guard<std::mutex> lock(rules_mutex_);
+    path = rules_file_path_;
+    blocked = custom_blocked_domains_;
+    allowed = allowed_domains_;
+  }
+  if (!path.empty()) rule_store_.Save(path, blocked, allowed);
+}
+
 bool AdBlocker::AddBlockedDomain(const std::wstring& domain) {
   const std::wstring normalized = Rules::NormalizeDomain(domain);
   if (normalized.empty()) return false;
-  std::lock_guard<std::mutex> lock(rules_mutex_);
-  if (!ContainsDomain(custom_blocked_domains_, normalized))
-    custom_blocked_domains_.push_back(normalized);
+  {
+    std::lock_guard<std::mutex> lock(rules_mutex_);
+    if (!ContainsDomain(custom_blocked_domains_, normalized))
+      custom_blocked_domains_.push_back(normalized);
+  }
+  SaveRules();
   return true;
 }
 
 bool AdBlocker::RemoveBlockedDomain(const std::wstring& domain) {
   const std::wstring normalized = Rules::NormalizeDomain(domain);
   if (normalized.empty()) return false;
-  std::lock_guard<std::mutex> lock(rules_mutex_);
-  const auto old_size = custom_blocked_domains_.size();
-  custom_blocked_domains_.erase(
-      std::remove(custom_blocked_domains_.begin(),
-                  custom_blocked_domains_.end(), normalized),
-      custom_blocked_domains_.end());
-  return custom_blocked_domains_.size() != old_size;
+  bool removed = false;
+  {
+    std::lock_guard<std::mutex> lock(rules_mutex_);
+    const auto old_size = custom_blocked_domains_.size();
+    custom_blocked_domains_.erase(
+        std::remove(custom_blocked_domains_.begin(),
+                    custom_blocked_domains_.end(), normalized),
+        custom_blocked_domains_.end());
+    removed = custom_blocked_domains_.size() != old_size;
+  }
+  if (removed) SaveRules();
+  return removed;
 }
 
 bool AdBlocker::AddAllowedDomain(const std::wstring& domain) {
   const std::wstring normalized = Rules::NormalizeDomain(domain);
   if (normalized.empty()) return false;
-  std::lock_guard<std::mutex> lock(rules_mutex_);
-  if (!ContainsDomain(allowed_domains_, normalized))
-    allowed_domains_.push_back(normalized);
+  {
+    std::lock_guard<std::mutex> lock(rules_mutex_);
+    if (!ContainsDomain(allowed_domains_, normalized))
+      allowed_domains_.push_back(normalized);
+  }
+  SaveRules();
   return true;
 }
 
 bool AdBlocker::RemoveAllowedDomain(const std::wstring& domain) {
   const std::wstring normalized = Rules::NormalizeDomain(domain);
   if (normalized.empty()) return false;
-  std::lock_guard<std::mutex> lock(rules_mutex_);
-  const auto old_size = allowed_domains_.size();
-  allowed_domains_.erase(
-      std::remove(allowed_domains_.begin(), allowed_domains_.end(), normalized),
-      allowed_domains_.end());
-  return allowed_domains_.size() != old_size;
+  bool removed = false;
+  {
+    std::lock_guard<std::mutex> lock(rules_mutex_);
+    const auto old_size = allowed_domains_.size();
+    allowed_domains_.erase(
+        std::remove(allowed_domains_.begin(), allowed_domains_.end(), normalized),
+        allowed_domains_.end());
+    removed = allowed_domains_.size() != old_size;
+  }
+  if (removed) SaveRules();
+  return removed;
 }
 
 std::vector<std::wstring> AdBlocker::GetCustomBlockedDomains() const {
