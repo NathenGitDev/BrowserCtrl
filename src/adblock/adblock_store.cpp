@@ -83,7 +83,8 @@ bool RuleStore::Save(const std::wstring& path,
   if (path.empty() || blocked.size() > kMaximumRulesPerList ||
       allowed.size() > kMaximumRulesPerList) return false;
 
-  std::string data = "# Northstar custom domain rules; one rule per line.\n";
+  std::string data = "# Northstar ad-block settings and custom domain rules.\\n";
+  data += enabled ? "enabled 1\\n" : "enabled 0\\n";
   const auto append = [&data](const char* kind,
                               const std::vector<std::wstring>& domains) {
     for (const auto& domain : domains) {
