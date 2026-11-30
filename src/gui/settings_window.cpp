@@ -129,6 +129,12 @@ LRESULT CALLBACK SettingsWindowProc(HWND window, UINT message,
     case WM_SIZE: {
       const int width = LOWORD(lparam);
       const int height = HIWORD(lparam);
+      HWND home_panel = GetDlgItem(window, kHomePagePanelId);
+      if (home_panel) MoveWindow(home_panel, 24, 110,
+                                 std::max(300, width - 48), 118, TRUE);
+      HWND startup_panel = GetDlgItem(window, kStartupPanelId);
+      if (startup_panel) MoveWindow(startup_panel, 24, 244,
+                                     std::max(300, width - 48), 142, TRUE);
       if (g_home_page_edit)
         MoveWindow(g_home_page_edit, 44, 168, std::max(180, width - 100), 30, TRUE);
       if (g_status)
