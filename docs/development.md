@@ -12,7 +12,7 @@ Current module boundaries:
 - gui: main window orchestration, address parsing, and reusable native list-view helpers.
 - privacy: creation of private request contexts and classification policy.
 - profile: bookmark/history/session/download persistence and profile-directory setup.
-- vpn: Windows RAS profile discovery and user-mediated connect/disconnect through Windows' standard connection dialog.
+- vpn: Windows RAS profile discovery, user-mediated connect/disconnect through Windows' standard connection dialog, and periodic UI status polling.
 
 ## Adding a module
 
