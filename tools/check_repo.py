@@ -212,11 +212,62 @@ def check_native_ui(root=ROOT):
                 f"ptMinTrackSize.x = {minimum_width}" not in section or
                 f"ptMinTrackSize.y = {minimum_height}" not in section):
             errors.append(f"{proc} must enforce a usable minimum window size")
-    for breakpoint in ("width < 940", "width < 590", "width < 420"):
+    for breakpoint in ("toolbar_width < 940", "toolbar_width < 590", "toolbar_width < 420"):
         if breakpoint not in gui:
             errors.append(f"native browser controls are missing responsive breakpoint: {breakpoint}")
     return errors
 
+
+
+
+def check_vertical_tabs_and_keyboard(root=ROOT):
+    cmake = (root / "CMakeLists.txt").read_text(encoding="utf-8")
+    layout = (root / "tools/project_layout.py").read_text(encoding="utf-8")
+    tabs_header = (root / "src/tabs/vertical_tabs.h").read_text(encoding="utf-8")
+    tabs_source = (root / "src/tabs/vertical_tabs.cpp").read_text(encoding="utf-8")
+    engine_header = (root / "src/engine/browser_layout.h").read_text(encoding="utf-8")
+    engine_source = (root / "src/engine/browser_layout.cpp").read_text(encoding="utf-8")
+    config = (root / "src/engine/browser_window_config.cpp").read_text(encoding="utf-8")
+    handler_header = (root / "src/client_handler.h").read_text(encoding="utf-8")
+    handler = (root / "src/client_handler.cpp").read_text(encoding="utf-8")
+    gui = (root / "src/gui/browser_window.cpp").read_text(encoding="utf-8")
+    errors = []
+
+    if ("src/tabs/vertical_tabs.cpp" not in cmake or
+            '"src/tabs": ("vertical_tabs.h", "vertical_tabs.cpp")' not in layout):
+        errors.append("vertical tabs module must be registered in CMake and the declared source layout")
+    for symbol in ("GetVerticalTabsSidebarWidth", "BuildVerticalTabLabel"):
+        if symbol not in tabs_header or symbol not in tabs_source:
+            errors.append(f"vertical tabs module is missing its shared helper: {symbol}")
+    if ("vertical_tabs_enabled" not in engine_header or
+            "GetVerticalTabsSidebarWidth" not in engine_source or
+            "vertical_tabs_enabled" not in config):
+        errors.append("CEF browser creation and viewport geometry must reserve the vertical tab rail")
+    if ("SetVerticalTabsLayout" not in handler_header or
+            "vertical_tabs_enabled_" not in handler_header or
+            "ResizeBrowsers()" not in handler or
+            "vertical_tabs_width_" not in handler):
+        errors.append("browser handler must apply vertical tab geometry to existing and newly created tabs")
+    for required in ("kVerticalTabsListId", "g_vertical_tabs_list",
+                     "BuildVerticalTabLabel", "LB_ADDSTRING", "LB_SETCURSEL",
+                     "kToggleVerticalTabsId", "Ctrl+Shift+V",
+                     "SetWindowSubclass(g_vertical_tabs_list",
+                     "SetVerticalTabsLayout(g_vertical_tabs_enabled",
+                     "ResizeControls(window)"):
+        if required not in gui:
+            errors.append(f"native vertical tab rail is missing connected UI behavior: {required}")
+    for required in ("VK_F6", "action = 26", "action = 25",
+                     "CycleKeyboardFocus", "HideFindBar", "VK_PRIOR", "VK_NEXT"):
+        if required not in gui:
+            errors.append(f"native keyboard navigation is missing: {required}")
+    for required in ("VK_F6", "event.windows_key_code == 'V'",
+                     "event.windows_key_code == VK_PRIOR",
+                     "event.windows_key_code == VK_NEXT"):
+        if required not in handler:
+            errors.append(f"CEF keyboard routing is missing: {required}")
+    if "g_find_bar_visible = false" not in gui or "control_id == kFindEditId" not in gui:
+        errors.append("find-in-page must start hidden and support Escape from its edit field")
+    return errors
 
 
 def check_gui_module_boundaries(root=ROOT):
