@@ -52,6 +52,7 @@ add_executable(BrowserCtrl WIN32
   src/extensions/extension_validation.cpp
   src/engine/browser_layout.cpp
   src/engine/browser_window_config.cpp
+  src/tabs/vertical_tabs.cpp
   src/vpn/system_vpn.cpp
   src/vpn/windows_vpn_provider.cpp
 )
