@@ -2,7 +2,6 @@
 #include "profile_paths.h"
 
 #include <windows.h>
-#include <shlobj.h>
 
 #include <algorithm>
 #include <iterator>
@@ -28,8 +27,8 @@ std::wstring ReadString(const std::wstring& path, const wchar_t* section,
 }
 
 BrowserStore::BrowserStore() {
-  ProfilePaths paths;
-  if (!CreateProfilePaths(paths)) return;
+  BrowserCtrl::Profile::ProfilePaths paths;
+  if (!BrowserCtrl::Profile::CreateProfilePaths(paths)) return;
   profile_path_ = std::move(paths.profile_file);
   cache_path_ = std::move(paths.cache_directory);
 }
