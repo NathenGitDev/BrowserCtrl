@@ -17,7 +17,8 @@ MODULES = {
                     "privacy_policy.h", "privacy_policy.cpp"),
     "src/profile": ("browser_store.h", "browser_store.cpp",
                     "profile_paths.h", "profile_paths.cpp"),
-    "src/vpn": ("system_vpn.h", "system_vpn.cpp"),
+    "src/vpn": ("system_vpn.h", "system_vpn.cpp",
+                "windows_vpn_provider.h", "windows_vpn_provider.cpp"),
 }
 
 
