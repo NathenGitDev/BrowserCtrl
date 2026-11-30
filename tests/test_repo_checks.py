@@ -64,6 +64,9 @@ class RepositoryCheckTests(unittest.TestCase):
     def test_windows_vpn_integration_is_wired(self):
         self.assertEqual(check_repo.check_vpn_module_boundaries(), [])
 
+    def test_password_manager_and_general_settings_are_wired(self):
+        self.assertEqual(check_repo.check_password_manager_and_settings(), [])
+
 
 
 if __name__ == "__main__":
