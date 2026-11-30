@@ -18,7 +18,7 @@ Northstar is a native Windows application. Win32 owns the application windows an
 - `src/settings/browser_settings.*`: persistent home-page and startup-session preferences.
 - `src/settings/settings_validation.*`: HTTP/HTTPS home-page validation shared by settings load and save.
 - `src/adblock/adblock_rules.*`: URL host extraction and the built-in blocked-domain list.
-- `src/gui/browser_window.*`: Win32 window procedures, responsive icon-led toolbar, popup menu commands, toolbar tooltips, keyboard actions, and download-manager window.
+- `src/gui/browser_window.*`: Win32 window procedures, responsive icon-led toolbar, optional vertical tab rail, popup menu commands, keyboard focus cycling, and download-manager window.
 - `src/gui/address_utils.*`: address-bar scheme detection, search classification, and UTF-8 conversion shared by GUI navigation actions.
 - `src/gui/list_view_utils.*`: shared Win32 report-list column and cell helpers used by the downloads and extensions windows.
 - `src/gui/password_manager_window.*`: native password vault editor, reveal/copy controls, and password generator.
@@ -26,6 +26,7 @@ Northstar is a native Windows application. Win32 owns the application windows an
 - `src/gui/ui_theme.*`: shared dark Win32 theme, custom-drawn rounded buttons and tab items, reusable surface panels, and Windows dark-title-bar integration.
 - `src/profile/browser_store.*`: INI-backed bookmarks, history, session, download history, and cache-directory paths.
 - `src/engine/browser_window_config.*`: shared CEF child-window geometry and Chrome runtime-style configuration.
+- `src/tabs/vertical_tabs.*`: bounded vertical-rail sizing and shared tab-label formatting; the Win32 UI keeps tab identity mapped to CEF browser identifiers.
 - `src/privacy/privacy_policy.*`: centralized identification of the in-memory private request context.
 - `src/profile/profile_paths.*`: resolution and creation of persistent profile and cache directories.
 - `src/extensions/extension_validation.*`: bounded JSON manifest parsing, MV2/MV3 metadata validation, and filesystem-safety validation for unpacked extensions. The Extensions UI links to CEF's `chrome://extensions-support` API inventory; it does not imply full Chrome Web Store parity.
@@ -35,6 +36,8 @@ The feature-folder inventory is maintained in `tools/project_layout.py` and test
 ## Thread and message ownership
 
 The application currently uses CEF's single-threaded message loop integration (`multi_threaded_message_loop = false`) through `CefRunMessageLoop()`. CEF browser callbacks and the main Win32 window procedure therefore run on the browser-process UI thread.
+
+The optional vertical tab rail is controlled by the main Win32 window and mirrors `BrowserCtrlHandler` tab identifiers. The shared browser-layout helper reserves the same sidebar width for both initial CEF child creation and subsequent resizes, so toggling the rail does not detach or recreate tabs. The rail is session-only and defaults to the horizontal tab strip on launch.
 
 CEF callbacks should not directly mutate unrelated Win32 controls. They post private `WM_APP` messages to the main window. Heap-owned message payloads must be wrapped in `std::unique_ptr` by the receiver and deleted if `PostMessageW` fails.
 
