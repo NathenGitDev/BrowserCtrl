@@ -331,6 +331,9 @@ def check_vpn_module_boundaries(root=ROOT):
                 "ConnectEntry", "DisconnectEntry", "GetErrorText"):
         if api not in provider_header + provider_source or api not in header + source:
             errors.append(f"VPN facade is missing connected provider operation: {api}")
+    if ("szPhonebookPath" not in provider_source or
+            "profile.phonebook_path" not in provider_source):
+        errors.append("VPN profile discovery must preserve the source phonebook path for connection")
     if "ms-settings:network-vpn" not in provider_source:
         errors.append("VPN settings action must open Windows VPN settings")
     if ("ShowVpnWindow" not in gui or "kVpnMenuId" not in gui or
