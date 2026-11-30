@@ -163,7 +163,8 @@ This includes the persistent Chromium cache, bookmarks, history, session, downlo
         │   ├── browser_settings.h/.cpp
         │   └── settings_validation.h/.cpp
         ├── tabs/
-        │   └── vertical_tabs.h/.cpp
+        │   ├── vertical_tabs.h/.cpp
+        │   └── vertical_tabs_model.h/.cpp
         ├── profile/
         │   ├── browser_store.h/.cpp
         │   └── profile_paths.h/.cpp
