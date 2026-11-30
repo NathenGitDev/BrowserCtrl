@@ -2,6 +2,7 @@
 
 #include <commctrl.h>
 #include <dwmapi.h>
+#include <iterator>
 #include <uxtheme.h>
 
 namespace BrowserCtrl::GUI {
@@ -72,12 +73,9 @@ LRESULT CALLBACK ButtonThemeProc(HWND window, UINT message,
       GetClientRect(window, &bounds);
 
       const bool enabled = IsWindowEnabled(window) != FALSE;
-      const bool hovered = (GetKeyState(VK_LBUTTON) & 0x8000) == 0 &&
-          (WindowFromPoint([] {
-            POINT point{};
-            GetCursorPos(&point);
-            return point;
-          }()) == window);
+      POINT cursor{};
+      GetCursorPos(&cursor);
+      const bool hovered = WindowFromPoint(cursor) == window;
       const bool pressed = (SendMessageW(window, BM_GETSTATE, 0, 0) & BST_PUSHED) != 0;
       const bool is_default =
           (GetWindowLongPtrW(window, GWL_STYLE) & BS_DEFPUSHBUTTON) == BS_DEFPUSHBUTTON;
@@ -186,6 +184,46 @@ BOOL CALLBACK ThemeChild(HWND child, LPARAM) {
 }
 
 }  // namespace
+
+
+bool DrawThemedTabItem(const DRAWITEMSTRUCT* item) {
+  if (!item || item->CtlType != ODT_TAB || !item->hwndItem) return false;
+
+  const int selected = TabCtrl_GetCurSel(item->hwndItem);
+  const bool active = static_cast<int>(item->itemID) == selected;
+  const COLORREF fill = active ? kSurfaceRaised : kWindow;
+  HBRUSH background = CreateSolidBrush(fill);
+  FillRect(item->hDC, &item->rcItem, background);
+  DeleteObject(background);
+
+  RECT bounds = item->rcItem;
+  if (active) {
+    RECT marker = bounds;
+    marker.top = marker.bottom - 3;
+    HBRUSH accent = CreateSolidBrush(kAccent);
+    FillRect(item->hDC, &marker, accent);
+    DeleteObject(accent);
+  }
+
+  wchar_t label[256]{};
+  TCITEMW tab{};
+  tab.mask = TCIF_TEXT;
+  tab.pszText = label;
+  tab.cchTextMax = static_cast<int>(std::size(label));
+  if (TabCtrl_GetItem(item->hwndItem, static_cast<int>(item->itemID), &tab)) {
+    SetBkMode(item->hDC, TRANSPARENT);
+    SetTextColor(item->hDC, active ? kText : kMuted);
+    HGDIOBJ old_font = SelectObject(item->hDC, GetUiFont());
+    RECT text = bounds;
+    text.left += 14;
+    text.right -= 10;
+    text.bottom -= active ? 2 : 0;
+    DrawTextW(item->hDC, label, -1, &text,
+              DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+    SelectObject(item->hDC, old_font);
+  }
+  return true;
+}
 
 void ApplyTheme(HWND window) {
   if (!window || !IsWindow(window)) return;
