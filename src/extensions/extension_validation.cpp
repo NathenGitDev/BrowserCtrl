@@ -5,6 +5,7 @@
 #include "include/cef_values.h"
 
 #include <cwchar>
+#include <cstdint>
 #include <fstream>
 #include <iterator>
 #include <string>
@@ -29,7 +30,7 @@ bool ReadManifestInfo(const fs::path& directory,
   if (!stream) return false;
   const std::string json((std::istreambuf_iterator<char>(stream)),
                          std::istreambuf_iterator<char>());
-  if (!stream.eof() || json.size() != size) return false;
+  if (stream.bad() || json.size() != size) return false;
 
   CefRefPtr<CefValue> parsed =
       CefParseJSON(json.data(), json.size(), JSON_PARSER_RFC);
