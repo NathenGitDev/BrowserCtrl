@@ -54,8 +54,10 @@ bool AdBlocker::AddBlockedDomain(const std::wstring& domain) {
   if (normalized.empty()) return false;
   {
     std::lock_guard<std::mutex> lock(rules_mutex_);
-    if (!ContainsDomain(custom_blocked_domains_, normalized))
+    if (!ContainsDomain(custom_blocked_domains_, normalized)) {
+      if (custom_blocked_domains_.size() >= 2048) return false;
       custom_blocked_domains_.push_back(normalized);
+    }
   }
   SaveRules();
   return true;
@@ -83,8 +85,10 @@ bool AdBlocker::AddAllowedDomain(const std::wstring& domain) {
   if (normalized.empty()) return false;
   {
     std::lock_guard<std::mutex> lock(rules_mutex_);
-    if (!ContainsDomain(allowed_domains_, normalized))
+    if (!ContainsDomain(allowed_domains_, normalized)) {
+      if (allowed_domains_.size() >= 2048) return false;
       allowed_domains_.push_back(normalized);
+    }
   }
   SaveRules();
   return true;
